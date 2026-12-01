@@ -1,6 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { compoundV3, morpho, USDC, USDG, USDT, XAUt, yo } from "@/addresses/eth"
+import { compoundV3, morpho, USDC, USDT, XAUt, yo } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -9,10 +9,10 @@ import { Parameters } from "../../../parameters"
 
 const goldSpoke = contracts.mainnet.aaveV4.goldSpoke
 
-// Gold Spoke - the stablecoin credit lines: USDC (1), USDG (3) and USDT (7), all on the Core
-// Hub. The other stablecoin reserves of the Spoke (RLUSD 2, frxUSD 4, EURC 5, GHO 6) are not
+// Gold Spoke - the stablecoin credit lines: USDC (1) and USDT (7), both on the Core Hub. The
+// other stablecoin reserves of the Spoke (RLUSD 2, USDG 3, frxUSD 4, EURC 5, GHO 6) are not
 // reachable.
-const goldDebt = c.or(reserve.usdcCore, reserve.usdgCore, reserve.usdtCore)
+const goldDebt = c.or(reserve.usdcCore, reserve.usdtCore)
 
 export default (parameters: Parameters) =>
   [
@@ -20,10 +20,10 @@ export default (parameters: Parameters) =>
     // borrowable; LTV 70%, LT 75%). Only the MANAGER can switch eMode: no Sub role gets it.
     allow.mainnet.aaveV3.poolCoreV3.setUserEMode(43),
 
-    // Aave v4 Gold Spoke - The Spoke pulls the asset on supply (XAUt) and on repay (USDC, USDG,
+    // Aave v4 Gold Spoke - The Spoke pulls the asset on supply (XAUt) and on repay (USDC,
     // USDT), hence the approvals; the spender is the Spoke only. `allowErc20Approve` leaves the
     // amount open, so a reset to 0 (needed by USDT and XAUt-style tokens) is allowed.
-    allowErc20Approve([USDC, USDG, USDT, XAUt], [goldSpoke]),
+    allowErc20Approve([USDC, USDT, XAUt], [goldSpoke]),
 
     // Aave v4 Gold Spoke - XAUt as collateral only (reserve 0, Core Hub). `supply` does not
     // enable a reserve as collateral, it has to be set explicitly. onBehalfOf pinned to the
@@ -45,13 +45,18 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
 
-    // Aave v4 Gold Spoke - Borrow / repay USDC, USDG and USDT only, for the avatar Safe. No
+    // Aave v4 Gold Spoke - Borrow / repay USDC and USDT only, for the avatar Safe. No
     // stablecoin can be supplied and no other reserve (incl. XAUt) can be borrowed. Not scoped:
     // position managers (setUserPositionManager and the WithSig variant), multicall,
-    // permitReserve, liquidationCall, updateUserDynamicConfig / updateUserRiskPremium and every
+    // permitReserve, liquidationCall and every
     // admin function. Aave v4 is not in defi-kit, hence hand-scoped.
     allow.mainnet.aaveV4.goldSpoke.borrow(goldDebt, undefined, c.avatar),
     allow.mainnet.aaveV4.goldSpoke.repay(goldDebt, undefined, c.avatar),
+
+    // Aave v4 Gold Spoke - Refresh the avatar's own dynamic config / risk premium after
+    // collateral changes (user pinned to the avatar Safe). Same as the cbBTC fund's Spokes.
+    allow.mainnet.aaveV4.goldSpoke.updateUserDynamicConfig(c.avatar),
+    allow.mainnet.aaveV4.goldSpoke.updateUserRiskPremium(c.avatar),
 
     // Compound v3 - Institutional Market (ciUSDCv3) - USDC supply as a yield venue. Comet's
     // supply / withdraw(asset, amount) always act for msg.sender, the avatar. No collateral

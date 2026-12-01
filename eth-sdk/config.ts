@@ -18,8 +18,8 @@ export const contracts = {
       // Bluechip Spoke - WBTC/WETH/cbBTC/wstETH collateral (Prime Hub), stablecoin
       // credit lines to Prime and Core Hubs
       bluechipSpoke: "0x973a023A77420ba610f06b3858aD991Df6d85A08",
-      // Gold Spoke - XAUt collateral (reserve 0), USDC / USDG / USDT and other stablecoin
-      // credit lines on the Core Hub. Same Spoke ABI as the Bluechip Spoke (implementation
+      // Gold Spoke - XAUt collateral (reserve 0), USDC / USDT and other stablecoin credit
+      // lines on the Core Hub. Same Spoke ABI as the Bluechip Spoke (implementation
       // 0x70ed94A65dF287dc54184963D7a9EDc83DD34223, verified).
       goldSpoke: "0x65407b940966954b23dfA3caA5C0702bB42984DC",
       // Main Spoke - USDC supply to the Core Hub (reserve 7), among others. Same function set

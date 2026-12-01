@@ -111,9 +111,9 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
     })
   })
 
-  describe("Aave v4 Gold Spoke: XAUt collateral, USDC / USDG / USDT debt", () => {
-    it("approves XAUt and the three stablecoins to the Spoke, not to a stranger", async () => {
-      for (const token of [XAUt, USDC, USDG, USDT]) {
+  describe("Aave v4 Gold Spoke: XAUt collateral, USDC / USDT debt", () => {
+    it("approves XAUt, USDC and USDT to the Spoke, not to a stranger", async () => {
+      for (const token of [XAUt, USDC, USDT]) {
         await expect(erc20().attach(token).approve(goldSpoke, 0n)).toBeAllowed()
         await expect(
           erc20().attach(token).approve(goldSpoke, parseUnits("1", 6))
@@ -148,8 +148,8 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
       ).toBeForbidden(Status.ParameterNotAllowed)
     })
 
-    it("borrows and repays USDC, USDG and USDT for the avatar only", async () => {
-      for (const id of [reserve.usdcCore, reserve.usdgCore, reserve.usdtCore]) {
+    it("borrows and repays USDC and USDT for the avatar only", async () => {
+      for (const id of [reserve.usdcCore, reserve.usdtCore]) {
         await expect(gold().borrow(id, 1n, avatar.address)).toBeAllowed()
         await expect(gold().repay(id, 1n, avatar.address)).toBeAllowed()
         await expect(gold().borrow(id, 1n, stranger)).toBeForbidden(
@@ -162,8 +162,8 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
     })
 
     it("does not touch any other reserve, nor supply a stablecoin, borrow XAUt or use position managers", async () => {
-      // 2 RLUSD, 4 frxUSD, 5 EURC, 6 GHO
-      for (const id of [2, 4, 5, 6]) {
+      // 2 RLUSD, 3 USDG (not approved internally), 4 frxUSD, 5 EURC, 6 GHO
+      for (const id of [2, 3, 4, 5, 6]) {
         await expect(gold().borrow(id, 1n, avatar.address)).toBeForbidden()
         await expect(gold().repay(id, 1n, avatar.address)).toBeForbidden()
         await expect(gold().supply(id, 1n, avatar.address)).toBeForbidden()
@@ -180,9 +180,23 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
       await expect(gold().setUserPositionManager(stranger, true)).toBeForbidden(
         Status.FunctionNotAllowed
       )
+    })
+
+    it("approves nothing for USDG (not approved internally)", async () => {
       await expect(
-        gold().updateUserDynamicConfig(avatar.address)
-      ).toBeForbidden(Status.FunctionNotAllowed)
+        erc20().attach(USDG).approve(goldSpoke, parseUnits("1", 6))
+      ).toBeForbidden()
+    })
+
+    it("refreshes dynamic config and risk premium for the avatar only", async () => {
+      await expect(gold().updateUserDynamicConfig(avatar.address)).toBeAllowed()
+      await expect(gold().updateUserRiskPremium(avatar.address)).toBeAllowed()
+      await expect(gold().updateUserDynamicConfig(stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(gold().updateUserRiskPremium(stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
     })
 
     it("does not scope the other Aave v4 Spokes", async () => {
@@ -192,29 +206,28 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
     })
   })
 
-  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDG <-> USDT", () => {
+  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
     })
 
-    it("swaps USDC, USDG and USDT against each other", async () => {
-      for (const sell of [USDC, USDG, USDT]) {
-        for (const buy of [USDC, USDG, USDT]) {
-          if (sell !== buy) await expect(cowOrder(sell, buy)).toBeAllowed()
-        }
-      }
+    it("swaps USDC and USDT both ways", async () => {
+      await expect(cowOrder(USDC, USDT)).toBeAllowed()
+      await expect(cowOrder(USDT, USDC)).toBeAllowed()
     })
 
-    it("does not swap XAUt against USDG or USDT", async () => {
+    it("does not swap XAUt against USDT, nor anything involving USDG", async () => {
       await expect(cowOrder(XAUt, USDT)).toBeForbidden()
-      await expect(cowOrder(XAUt, USDG)).toBeForbidden()
-      await expect(cowOrder(USDG, XAUt)).toBeForbidden()
       await expect(cowOrder(USDT, XAUt)).toBeForbidden()
+      await expect(cowOrder(USDC, USDG)).toBeForbidden()
+      await expect(cowOrder(USDG, USDC)).toBeForbidden()
+      await expect(cowOrder(USDT, USDG)).toBeForbidden()
+      await expect(cowOrder(XAUt, USDG)).toBeForbidden()
     })
 
     it("does not swap to a receiver other than the avatar", async () => {
-      await expect(cowOrder(USDC, USDG, "sell", stranger)).toBeForbidden()
+      await expect(cowOrder(USDC, USDT, "sell", stranger)).toBeForbidden()
     })
   })
 
