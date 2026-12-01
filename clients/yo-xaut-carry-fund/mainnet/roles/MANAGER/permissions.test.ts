@@ -5,6 +5,7 @@ import kit from "@/test/kit"
 import { Status } from "@/test/types"
 import { contracts } from "@/contracts"
 import { compoundV3, morpho, USDC, USDG, USDT, XAUt, yo } from "@/addresses/eth"
+import { aaveV4GoldReserve as reserve } from "../../addresses"
 import { parameters } from "../../instances/main_prod"
 import allowedCalls from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
@@ -17,9 +18,16 @@ const erc20 = () => kit.asMember.weth
 const pool = () => kit.asMember.aaveV3.poolCoreV3
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const comet = () => kit.asMember.compoundV3.comet.attach(compoundV3.ciUSDCv3)
+const goldSpoke = contracts.mainnet.aaveV4.goldSpoke
+const gold = () => kit.asMember.aaveV4.goldSpoke
 const edge = () => kit.asMember.yo.edgeVault.attach(yo.usdEdge)
 
-const cowOrder = (sellToken: string, buyToken: string, kind = "sell") =>
+const cowOrder = (
+  sellToken: string,
+  buyToken: string,
+  kind = "sell",
+  receiver: string = avatar.address
+) =>
   kit.asMember.cowSwap.orderSigner.signOrder.delegateCall(
     {
       sellToken,
@@ -27,7 +35,7 @@ const cowOrder = (sellToken: string, buyToken: string, kind = "sell") =>
       sellAmount: 1000000n,
       buyAmount: 1n,
       feeAmount: 0n,
-      receiver: avatar.address,
+      receiver,
       validTo: Math.round(Date.now() / 1000) + 30 * 60,
       kind: id(kind),
       partiallyFillable: false,
@@ -103,16 +111,122 @@ describe("yo-xaut-carry-fund mainnet MANAGER", () => {
     })
   })
 
-  describe("CowSwap: XAUt <-> USDC only", () => {
+  describe("Aave v4 Gold Spoke: XAUt collateral, USDC / USDG / USDT debt", () => {
+    it("approves XAUt and the three stablecoins to the Spoke, not to a stranger", async () => {
+      for (const token of [XAUt, USDC, USDG, USDT]) {
+        await expect(erc20().attach(token).approve(goldSpoke, 0n)).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(goldSpoke, parseUnits("1", 6))
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(stranger, parseUnits("1", 6))
+        ).toBeForbidden()
+      }
+    })
+
+    it("supplies, enables as collateral and withdraws XAUt (reserve 0) for the avatar only", async () => {
+      await expect(
+        gold().supply(reserve.xautCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        gold().setUsingAsCollateral(reserve.xautCore, true, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        gold().setUsingAsCollateral(reserve.xautCore, false, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        gold().withdraw(reserve.xautCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(gold().supply(reserve.xautCore, 1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(
+        gold().setUsingAsCollateral(reserve.xautCore, true, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        gold().withdraw(reserve.xautCore, 1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("borrows and repays USDC, USDG and USDT for the avatar only", async () => {
+      for (const id of [reserve.usdcCore, reserve.usdgCore, reserve.usdtCore]) {
+        await expect(gold().borrow(id, 1n, avatar.address)).toBeAllowed()
+        await expect(gold().repay(id, 1n, avatar.address)).toBeAllowed()
+        await expect(gold().borrow(id, 1n, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(gold().repay(id, 1n, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+      }
+    })
+
+    it("does not touch any other reserve, nor supply a stablecoin, borrow XAUt or use position managers", async () => {
+      // 2 RLUSD, 4 frxUSD, 5 EURC, 6 GHO
+      for (const id of [2, 4, 5, 6]) {
+        await expect(gold().borrow(id, 1n, avatar.address)).toBeForbidden()
+        await expect(gold().repay(id, 1n, avatar.address)).toBeForbidden()
+        await expect(gold().supply(id, 1n, avatar.address)).toBeForbidden()
+      }
+      await expect(
+        gold().supply(reserve.usdcCore, 1n, avatar.address)
+      ).toBeForbidden()
+      await expect(
+        gold().withdraw(reserve.usdcCore, 1n, avatar.address)
+      ).toBeForbidden()
+      await expect(
+        gold().borrow(reserve.xautCore, 1n, avatar.address)
+      ).toBeForbidden()
+      await expect(gold().setUserPositionManager(stranger, true)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        gold().updateUserDynamicConfig(avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+    })
+
+    it("does not scope the other Aave v4 Spokes", async () => {
+      await expect(
+        kit.asMember.aaveV4.bluechipSpoke.supply(2, 1n, avatar.address)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+  })
+
+  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDG <-> USDT", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
     })
 
-    it("does not swap any other stablecoin", async () => {
-      await expect(cowOrder(USDC, USDT)).toBeForbidden()
-      await expect(cowOrder(USDC, USDG)).toBeForbidden()
+    it("swaps USDC, USDG and USDT against each other", async () => {
+      for (const sell of [USDC, USDG, USDT]) {
+        for (const buy of [USDC, USDG, USDT]) {
+          if (sell !== buy) await expect(cowOrder(sell, buy)).toBeAllowed()
+        }
+      }
+    })
+
+    it("does not swap XAUt against USDG or USDT", async () => {
       await expect(cowOrder(XAUt, USDT)).toBeForbidden()
+      await expect(cowOrder(XAUt, USDG)).toBeForbidden()
+      await expect(cowOrder(USDG, XAUt)).toBeForbidden()
+      await expect(cowOrder(USDT, XAUt)).toBeForbidden()
+    })
+
+    it("does not swap to a receiver other than the avatar", async () => {
+      await expect(cowOrder(USDC, USDG, "sell", stranger)).toBeForbidden()
+    })
+  })
+
+  describe("Merkl: claim for the avatar only", () => {
+    const distributor = () => kit.asMember.merkl.angleDistributor
+    it("claims for the avatar, not for a stranger", async () => {
+      await expect(
+        distributor().claim([parameters.avatar], [USDC], [1n], [[]])
+      ).toBeAllowed()
+      await expect(
+        distributor().claim([stranger], [USDC], [1n], [[]])
+      ).toBeForbidden()
     })
   })
 
