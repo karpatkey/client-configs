@@ -13,6 +13,7 @@ import {
   USDG,
   USDT,
   WBTC,
+  yo,
 } from "@/addresses/eth"
 import { aaveV4BluechipReserve } from "../../addresses"
 import { parameters } from "../../instances/sub_prod"
@@ -432,6 +433,44 @@ describe("cbbtc-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       await expect(vault(stranger).deposit(1n, avatar.address)).toBeForbidden(
         Status.TargetAddressNotAllowed
       )
+    })
+  })
+
+  describe("yoUSD Edge (YO Protocol, USDC): deposit and requestRedeem", () => {
+    const edge = () => kit.asMember.yo.edgeVault.attach(yo.usdEdge)
+
+    it("approves USDC to the vault, deposits and requests a redeem for the avatar", async () => {
+      await expect(
+        erc20().attach(USDC).approve(yo.usdEdge, parseUnits("1", 6))
+      ).toBeAllowed()
+      await expect(edge().deposit(1n, avatar.address)).toBeAllowed()
+      await expect(
+        edge().requestRedeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("forbids a stranger receiver or owner", async () => {
+      await expect(edge().deposit(1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(
+        edge().requestRedeem(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        edge().requestRedeem(1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("cannot redeem, mint or withdraw", async () => {
+      await expect(
+        edge().redeem(1n, avatar.address, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(edge().mint(1n, avatar.address)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        edge().withdraw(1n, avatar.address, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
     })
   })
 })
