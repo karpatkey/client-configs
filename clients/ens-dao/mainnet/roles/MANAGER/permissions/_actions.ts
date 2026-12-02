@@ -15,7 +15,9 @@ import {
   MORPHO,
   OETH,
   osETH,
+  PYUSD,
   rETH,
+  RLUSD,
   RPL,
   SPK,
   sUSDS,
@@ -24,6 +26,7 @@ import {
   syrupUSDC,
   syrupUSDT,
   USDC,
+  USDG,
   USDS,
   USDT,
   weETH,
@@ -77,6 +80,10 @@ export default (parameters: Parameters) => [
   allowAction.compound_v3.deposit({ targets: ["cUSDSv3"], tokens: ["USDS"] }),
   // Compound v3 - Deposit USDT
   allowAction.compound_v3.deposit({ targets: ["cUSDTv3"], tokens: ["USDT"] }),
+  // Compound v3 - Institutional Market (ciUSDCv3) - Deposit/withdraw USDC
+  allowAction.compound_v3.deposit({ targets: ["ciUSDCv3"], tokens: ["USDC"] }),
+  // Compound v3 - Institutional Market (ciUSDGv3) - Deposit/withdraw USDG
+  allowAction.compound_v3.deposit({ targets: ["ciUSDGv3"], tokens: ["USDG"] }),
 
   // Convex - ETH/stETH - steCRV
   allowAction.convex.deposit({ targets: ["25"] }),
@@ -161,6 +168,17 @@ export default (parameters: Parameters) => [
   allowAction.cowswap.swap({
     sell: [USDT, syrupUSDT],
     buy: [USDT, syrupUSDT],
+  }),
+  // CowSwap - [USDC, USDG] <-> [USDC, USDG] (funds the ciUSDGv3 leg)
+  allowAction.cowswap.swap({
+    sell: [USDC, USDG],
+    buy: [USDC, USDG],
+  }),
+  // CowSwap - Stables-only group
+  // [DAI, GHO, PYUSD, RLUSD, sUSDS, USDC, USDS, USDT] <-> [DAI, GHO, PYUSD, RLUSD, sUSDS, USDC, USDS, USDT]
+  allowAction.cowswap.swap({
+    sell: [DAI, GHO, PYUSD, RLUSD, sUSDS, USDC, USDS, USDT],
+    buy: [DAI, GHO, PYUSD, RLUSD, sUSDS, USDC, USDS, USDT],
   }),
 
   // Fluid - Deposit GHO
