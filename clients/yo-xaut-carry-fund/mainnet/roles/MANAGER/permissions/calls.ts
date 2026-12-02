@@ -38,7 +38,8 @@ export default (parameters: Parameters) =>
       undefined,
       c.avatar
     ),
-    // Aave v4 Gold Spoke - Withdraw XAUt, receiver pinned to the avatar Safe
+    // Aave v4 Gold Spoke - Withdraw XAUt. onBehalfOf is pinned to the avatar Safe; the Spoke
+    // pays msg.sender, which is the avatar.
     allow.mainnet.aaveV4.goldSpoke.withdraw(
       reserve.xautCore,
       undefined,
@@ -75,8 +76,9 @@ export default (parameters: Parameters) =>
     },
 
     // Merkl - Claim incentives accrued by the avatar (kpk USDC Yield RWA position, other USDC
-    // venues and the Aave v4 Gold Spoke USDC borrow campaign). `users` is pinned to the avatar Safe so the role can never claim to a
-    // third party; `tokens`/`amounts`/`proofs` stay open because the merkle proof binds them.
+    // venues and the Aave v4 Core Hub USDC borrow campaign, which Gold Spoke borrows fall
+    // under). `users` is pinned to the avatar Safe so the role can never claim to a third
+    // party; `tokens`/`amounts`/`proofs` stay open because the merkle proof binds them.
     // One `c.or` branch per array length: arity == number of reward tokens settled in a
     // single claim.
     allow.mainnet.merkl.angleDistributor.claim(
