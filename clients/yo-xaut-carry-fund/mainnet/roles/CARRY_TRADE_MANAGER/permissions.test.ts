@@ -7,6 +7,7 @@ import kit from "@/test/kit"
 import { Status } from "@/test/types"
 import { contracts } from "@/contracts"
 import { compoundV3, morpho, USDC, USDG, USDT, XAUt, yo } from "@/addresses/eth"
+import { aaveV4GoldReserve as reserve } from "../../addresses"
 import { parameters } from "../../instances/sub_prod"
 import { parameters as mainParameters } from "../../instances/main_prod"
 import managerCalls from "../MANAGER/permissions/calls"
@@ -18,6 +19,8 @@ import allowedActions from "./permissions/_actions"
 const stranger = "0x000000000000000000000000000000000000dEaD"
 
 const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+const goldSpokeAddress = contracts.mainnet.aaveV4.goldSpoke
+const spoke = () => kit.asMember.aaveV4.goldSpoke
 const erc20 = () => kit.asMember.weth
 const pool = () => kit.asMember.aaveV3.poolCoreV3
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
@@ -63,6 +66,117 @@ describe("yo-xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       await expect(pool().setUserEMode(43)).toBeForbidden(
         Status.FunctionNotAllowed
       )
+    })
+  })
+
+  describe("Aave v4 Gold Spoke: XAUt collateral, USDC / USDT debt", () => {
+    it.each([
+      ["XAUt", XAUt],
+      ["USDC", USDC],
+      ["USDT", USDT],
+    ])(
+      "approves %s to the Spoke, including a reset to 0",
+      async (_n, token) => {
+        await expect(
+          erc20().attach(token).approve(goldSpokeAddress, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(goldSpokeAddress, parseUnits("1", 6))
+        ).toBeAllowed()
+      }
+    )
+
+    it("does not approve USDG to the Spoke, nor XAUt / USDC / USDT to a stranger", async () => {
+      await expect(
+        erc20().attach(USDG).approve(goldSpokeAddress, 1n)
+      ).toBeForbidden()
+      for (const token of [XAUt, USDC, USDT]) {
+        await expect(
+          erc20().attach(token).approve(stranger, 1n)
+        ).toBeForbidden()
+      }
+    })
+
+    it("supplies, enables (true only) and withdraws XAUt (reserve 0) for the avatar", async () => {
+      await expect(
+        spoke().supply(reserve.xautCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        spoke().setUsingAsCollateral(reserve.xautCore, true, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        spoke().withdraw(reserve.xautCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        spoke().withdraw(reserve.xautCore, MaxUint256, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        spoke().setUsingAsCollateral(reserve.xautCore, false, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("borrows and repays USDC (1) and USDT (7) for the avatar", async () => {
+      for (const id of [reserve.usdcCore, reserve.usdtCore]) {
+        await expect(spoke().borrow(id, 1n, avatar.address)).toBeAllowed()
+        await expect(spoke().repay(id, 1n, avatar.address)).toBeAllowed()
+        await expect(
+          spoke().repay(id, MaxUint256, avatar.address)
+        ).toBeAllowed()
+      }
+    })
+
+    it("pins onBehalfOf to the avatar on every call", async () => {
+      const fail = Status.ParameterNotAllowed
+      await expect(
+        spoke().supply(reserve.xautCore, 1n, stranger)
+      ).toBeForbidden(fail)
+      await expect(
+        spoke().withdraw(reserve.xautCore, 1n, stranger)
+      ).toBeForbidden(fail)
+      await expect(
+        spoke().setUsingAsCollateral(reserve.xautCore, true, stranger)
+      ).toBeForbidden(fail)
+      await expect(
+        spoke().borrow(reserve.usdcCore, 1n, stranger)
+      ).toBeForbidden(fail)
+      await expect(spoke().repay(reserve.usdtCore, 1n, stranger)).toBeForbidden(
+        fail
+      )
+    })
+
+    it("does not touch other reserves (USDG 3, XAUt debt, stablecoin collateral)", async () => {
+      const fail = Status.ParameterNotAllowed
+      await expect(spoke().borrow(3, 1n, avatar.address)).toBeForbidden(fail)
+      await expect(
+        spoke().borrow(reserve.xautCore, 1n, avatar.address)
+      ).toBeForbidden(fail)
+      await expect(spoke().repay(3, 1n, avatar.address)).toBeForbidden(fail)
+      await expect(
+        spoke().supply(reserve.usdcCore, 1n, avatar.address)
+      ).toBeForbidden(fail)
+      await expect(
+        spoke().withdraw(reserve.usdcCore, 1n, avatar.address)
+      ).toBeForbidden(fail)
+      await expect(
+        spoke().setUsingAsCollateral(reserve.usdcCore, true, avatar.address)
+      ).toBeForbidden(fail)
+    })
+
+    it("does not scope the user refresh calls", async () => {
+      await expect(
+        spoke().updateUserDynamicConfig(avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(spoke().updateUserRiskPremium(avatar.address)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+
+    it("keeps the earlier approvals (Pool, vaults)", async () => {
+      await expect(erc20().attach(XAUt).approve(poolCoreV3, 1n)).toBeAllowed()
+      await expect(
+        erc20().attach(USDC).approve(morpho.kpkUsdcYieldV2, 1n)
+      ).toBeAllowed()
+      await expect(erc20().attach(USDC).approve(yo.usdEdge, 1n)).toBeAllowed()
     })
   })
 
