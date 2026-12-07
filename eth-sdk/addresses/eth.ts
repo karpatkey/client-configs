@@ -309,6 +309,8 @@ export const kpk = {
 export const kyberswap = {
   metaAggregationRouterV2: "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
   aggregatorExecutorV3: "0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0",
+  // Executor used as callTarget by every MetaAggregationRouterV2.swap route sampled on 2026-11-16 (187/187)
+  executor: "0x8F10B468b06c6FD214B65F87778827F7D113f996",
   feeReceiver: "0x55602F3057be52BFB6F98fFE799CFDec58Af5130",
 } as const
 
@@ -350,11 +352,11 @@ export const morpho = {
   kpkUsdcYieldV1: "0x9178eBE0691593184c1D785a864B62a326cc3509", // kpk USDC Yield v1
   kpkUsdcYieldV2: "0xD5cCe260E7a755DDf0Fb9cdF06443d593AaeaA13", // kpk USDC Yield v2
   kpkUsdcYieldRWA: "0x7a72bcD2c3F7F7e4D6679170a0625bAB15D7DDa1", // kpk USDC Yield RWA
-  kpkYoEcosystem: "0x355A1c6A3f1946d4DbD7cE932492925AB9F261a7", // YO Ecosystem Vault (Morpho V2, USDC)
   kpkEurcYieldV1: "0x0c6aec603d48eBf1cECc7b247a2c3DA08b398DC1", // kpk EURC Yield v1
   kpkEurcYieldV2: "0xa877D5bb0274dcCbA8556154A30E1Ca4021a275f", // kpk EURC Yield v2
   kpkUsdtPrimeV1: "0xdaD4e51d64c3B65A9d27aD9F3185B09449712065", // kpk USDT Prime v1
   kpkUsdtPrimeV2: "0x870F0BF29A25A40E7CC087cD5C53e70C11F2C8A8", // kpk USDT Prime v2
+  kpkYoEcosystem: "0x355A1c6A3f1946d4DbD7cE932492925AB9F261a7", // kpk YO Ecosystem Vault (VaultV2)
 
   // Oracles
   oracleEthplusUsdc: "0x83Fb5ff55eAA528F0C0f95c3f270b85E5d094756",
@@ -381,6 +383,12 @@ export const maple = {
   syrupUsdcRouter: "0x134cCaaA4F1e4552eC8aEcb9E4A2360dDcF8df76", // SyrupRouter (syrupUSDC)
   syrupUsdgRouter: "0x191ac16255f49F7C6cB2e3b2502064A805943849", // SyrupRouter (syrupUSDG)
   syrupUsdtRouter: "0xF007476Bb27430795138C511F18F821e8D1e5Ee2", // SyrupRouter (syrupUSDT)
+} as const
+
+export const yo = {
+  // yoUSD Edge - oracle-priced ERC-4626 with async exit: `redeem` is `requestRedeem`,
+  // `withdraw` always reverts, and YO pushes the USDC to `receiver` when it fulfils
+  usdEdge: "0x5DD8BFa6C5C68D05d25EF6143E05C11E26c4cDB7",
 } as const
 
 export const nexus = {
@@ -432,6 +440,11 @@ export const polygon = {
 
 export const siloV2 = {
   balSilo: "0x92E7E77163FFed918421E3CB6e0A22F2Fe8B37FA",
+} as const
+
+// Symbiotic vaults (ERC-4626 deposit / withdraw / redeem)
+export const symbiotic = {
+  kpkUsdcLiquidLane: "0x8BcD746976885b5832bAD07B4921E3f2dD1D3703", // KPK USDC LiquidLane (RWA Liquidity)
 } as const
 
 export const uniswapV2 = {
