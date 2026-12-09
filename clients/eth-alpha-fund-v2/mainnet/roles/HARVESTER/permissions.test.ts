@@ -1,5 +1,4 @@
 import { applyPermissions } from "@/test/helpers"
-import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { MORPHO } from "@/addresses/eth"
 import { parameters } from "../../instances/sub_prod"
@@ -17,7 +16,7 @@ describe("eth-alpha-fund-v2 mainnet HARVESTER", () => {
     it("claims rewards for the avatar", async () => {
       await expect(
         kit.asMember.merkl.angleDistributor.claim(
-          [avatar.address],
+          [parameters.avatar],
           [MORPHO],
           [1n],
           [[]]
