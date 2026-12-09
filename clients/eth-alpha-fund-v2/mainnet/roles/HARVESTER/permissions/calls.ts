@@ -33,7 +33,8 @@ export default (parameters: Parameters) =>
     ),
 
     // YieldBasis - claim YB emissions from the yb-WETH gauge. claim(reward, user) always
-    // pays `user`, pinned to the avatar Safe; reward pinned to YB. Claim-only.
+    // pays `user`, pinned to the avatar Safe; reward pinned to YB. The YB -> WETH sale is the
+    // CowSwap entry in _actions.ts.
     allow.mainnet.yieldBasis.ybWethGauge["claim(address,address)"](
       YB,
       parameters.avatar
