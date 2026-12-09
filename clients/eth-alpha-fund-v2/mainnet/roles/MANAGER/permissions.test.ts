@@ -1,5 +1,6 @@
 import { parseUnits } from "ethers"
 import { applyPermissions } from "@/test/helpers"
+import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { USDC, WETH, weETH, wstETH } from "@/addresses/eth"
 import { parameters } from "../../instances/main_prod"
@@ -49,5 +50,23 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeAllowed()
       await expect(kit.asMember.weth.withdraw(1n)).toBeAllowed()
     })
+  })
+
+  describe("Aave v3 Core and Spark: supply WETH / LSTs, no borrowing", () => {
+    for (const [name, pool] of [
+      ["Aave v3 Core", () => kit.asMember.aaveV3.poolCoreV3],
+      ["Spark", () => kit.asMember.spark.poolV3],
+    ] as const) {
+      it(`${name}: supplies and withdraws WETH for the avatar`, async () => {
+        await expect(pool().supply(WETH, 1n, avatar.address, 0)).toBeAllowed()
+        await expect(pool().withdraw(WETH, 1n, avatar.address)).toBeAllowed()
+      })
+      it(`${name}: does not borrow WETH`, async () => {
+        await expect(pool().borrow(WETH, 1n, 2, 0, avatar.address)).toBeForbidden()
+      })
+      it(`${name}: does not supply on behalf of a stranger`, async () => {
+        await expect(pool().supply(WETH, 1n, stranger, 0)).toBeForbidden()
+      })
+    }
   })
 })

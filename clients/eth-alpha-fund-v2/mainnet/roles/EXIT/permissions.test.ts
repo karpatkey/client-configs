@@ -4,7 +4,7 @@ import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { Status } from "@/test/types"
 import { contracts } from "@/contracts"
-import { compoundV3, morpho, USDC, USDT, weETH, wstETH } from "@/addresses/eth"
+import { compoundV3, morpho, USDC, USDT, weETH, WETH, wstETH } from "@/addresses/eth"
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
@@ -107,6 +107,25 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
 
       it(`never deposits into ${address}`, async () => {
         await expect(vault(address).deposit(1n, avatar.address)).toBeForbidden()
+      })
+    }
+  })
+
+  describe("Aave v3 Core and Spark: withdraw to the avatar only", () => {
+    for (const [name, pool] of [
+      ["Aave v3 Core", () => kit.asMember.aaveV3.poolCoreV3],
+      ["Spark", () => kit.asMember.spark.poolV3],
+    ] as const) {
+      it(`${name}: withdraws WETH, wstETH and weETH to the avatar`, async () => {
+        for (const asset of [WETH, wstETH, weETH]) {
+          await expect(pool().withdraw(asset, 1n, avatar.address)).toBeAllowed()
+        }
+      })
+      it(`${name}: does not withdraw to a stranger or supply`, async () => {
+        await expect(pool().withdraw(WETH, 1n, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(pool().supply(WETH, 1n, avatar.address, 0)).toBeForbidden()
       })
     }
   })

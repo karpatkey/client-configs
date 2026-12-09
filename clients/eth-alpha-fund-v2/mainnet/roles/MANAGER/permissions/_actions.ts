@@ -11,6 +11,17 @@ import {
 } from "@/addresses/eth"
 
 export default [
+  // Aave v3 Core - supply WETH and the LSTs (v1's main venue). No borrowing here: WETH
+  // borrow = LST looping, kept out of the core.
+  allowAction.aave_v3.deposit({ market: "Core", targets: ["WETH"] }),
+  allowAction.aave_v3.deposit({ market: "Core", targets: ["wstETH"] }),
+  allowAction.aave_v3.deposit({ market: "Core", targets: ["weETH"] }),
+
+  // Spark - supply WETH and the LSTs (as in v1), no borrowing
+  allowAction.spark.deposit({ targets: ["WETH"] }),
+  allowAction.spark.deposit({ targets: ["wstETH"] }),
+  allowAction.spark.deposit({ targets: ["weETH"] }),
+
   // Lido - stake ETH for stETH, wrap/unwrap wstETH, request and claim withdrawals in the
   // Lido queue (strategy 3 exit leg, and the base staking leg of strategy 1)
   allowAction.lido.deposit(),
