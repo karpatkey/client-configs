@@ -1,0 +1,83 @@
+import { c } from "zodiac-roles-sdk"
+import { allow } from "zodiac-roles-sdk/kit"
+import { compoundV3, morpho, USDC, USDG, weETH, wstETH } from "@/addresses/eth"
+import { contracts } from "@/contracts"
+import { allowErc20Approve } from "@/helpers"
+import { PermissionList } from "@/types"
+import {
+  aaveV4BluechipReserve as bluechip,
+  aaveV4MainReserve as main,
+} from "../../../addresses"
+import { Parameters } from "../../../parameters"
+
+const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
+const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
+
+// Position exit: repay debt, withdraw collateral and vault shares, all to the avatar. No
+// borrow, no supply of collateral, no deposit into a position (wrapping ETH to WETH aside).
+export default (parameters: Parameters) =>
+  [
+    // WETH - wrap ETH that comes back from an unwind (redemptions settle in WETH)
+    allow.mainnet.weth.deposit({ send: true }),
+
+    // Aave v4 - repay USDC / USDG on both Spokes, then withdraw the LST collateral
+    allowErc20Approve([USDC, USDG], [mainSpoke]),
+    allowErc20Approve([USDC, USDG], [bluechipSpoke]),
+    allow.mainnet.aaveV4.mainSpoke.repay(
+      c.or(main.usdcCore, main.usdgCore),
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.aaveV4.mainSpoke.withdraw(
+      c.or(main.wstethCore, main.weethCore),
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.aaveV4.bluechipSpoke.repay(
+      c.or(bluechip.usdcPrime, bluechip.usdcCore, bluechip.usdgCore),
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.aaveV4.bluechipSpoke.withdraw(
+      bluechip.wstethPrime,
+      undefined,
+      c.avatar
+    ),
+
+    // Compound v3 - cUSDCv3: repay (supply USDC) and withdraw the LST collateral. withdraw is
+    // not scoped for USDC, so EXIT cannot borrow.
+    allowErc20Approve([USDC], [compoundV3.cUSDCv3]),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(USDC),
+      targetAddress: compoundV3.cUSDCv3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH)),
+      targetAddress: compoundV3.cUSDCv3,
+    },
+
+    // Morpho Vaults - withdraw / redeem / force deallocate to the avatar
+    ...[
+      morpho.kpkEthYieldV2,
+      morpho.kpkUsdcYieldV2,
+      morpho.kpkUsdcYieldRWA,
+    ].flatMap((vault) => [
+      {
+        ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+        targetAddress: vault,
+      },
+      {
+        ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+        targetAddress: vault,
+      },
+      {
+        ...allow.mainnet.morpho.vault.forceDeallocate(
+          undefined,
+          undefined,
+          undefined,
+          c.avatar
+        ),
+        targetAddress: vault,
+      },
+    ]),
+  ] satisfies PermissionList

@@ -242,6 +242,9 @@ export const balancerV3 = {
 } as const
 
 export const compoundV3 = {
+  // Compound v3 USDC Market (cUSDCv3) - collaterals include wstETH and weETH. Source: defiOS
+  // compound_v3 card, baseToken() == USDC checked onchain 9 Dec 2026
+  cUSDCv3: "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
   // Compound v3 Institutional Market (ciUSDCv3)
   ciUSDCv3: "0x207158a267CBD2598BB3d611D8CBdEE2709F2F8C",
 } as const
