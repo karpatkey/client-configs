@@ -1,4 +1,4 @@
-import { id, keccak256, parseUnits, toUtf8Bytes } from "ethers"
+import { id, keccak256, parseUnits, toUtf8Bytes, ZeroAddress } from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -9,6 +9,7 @@ import {
   cowSwap,
   crvUSD,
   DAI,
+  eETH,
   morpho,
   stETH,
   USDC,
@@ -22,6 +23,7 @@ import {
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
+  etherfiWithdrawalAssistant,
 } from "../../addresses"
 import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
@@ -226,6 +228,82 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
       await expect(
         vault(stranger).forceDeallocate(stranger, "0x", 1n, avatar.address)
       ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+  })
+
+  describe("ether.fi: unwrap and native redeem, no minting", () => {
+    const etherfi = () => kit.asMember.etherfi
+
+    it("unwraps weETH, does not wrap", async () => {
+      await expect(etherfi().weEth.unwrap(1n)).toBeAllowed()
+      await expect(etherfi().weEth.wrap(1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+
+    it("requests and claims withdrawals through the assistant (delegatecall)", async () => {
+      // attach() is typed as the bare contract; at runtime it returns the test wrapper
+      const assistant = () =>
+        etherfi().assistant.attach(
+          etherfiWithdrawalAssistant
+        ) as unknown as ReturnType<typeof etherfi>["assistant"]
+      await expect(assistant().requestWithdraw.delegateCall(1n)).toBeAllowed()
+      await expect(assistant().claimWithdraw.delegateCall(1n)).toBeAllowed()
+    })
+
+    it("does not delegatecall v1's assistant (it files with another NAV adapter)", async () => {
+      await expect(
+        etherfi().assistant.requestWithdraw.delegateCall(1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().assistant.claimWithdraw.delegateCall(1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+
+    it("does not claim on the WithdrawRequestNFT directly", async () => {
+      await expect(
+        etherfi().withdrawRequestNft.claimWithdraw(1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().withdrawRequestNft.batchClaimWithdraw([1n])
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+
+    it("does not request on the LiquidityPool directly, for the avatar or a stranger", async () => {
+      await expect(
+        etherfi().liquidityPool.requestWithdraw(avatar.address, 1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().liquidityPool.requestWithdraw(stranger, 1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+
+    it("does not move the withdraw request NFT", async () => {
+      const nft = () => etherfi().withdrawRequestNft
+      await expect(
+        nft().transferFrom(avatar.address, stranger, 1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(nft().approve(stranger, 1n)).toBeForbidden(
+        Status.TargetAddressNotAllowed
+      )
+    })
+
+    it("cannot mint eETH / weETH", async () => {
+      await expect(
+        etherfi().liquidityPool["deposit()"]({ value: 1n })
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().depositAdapter.depositETHForWeETH(ZeroAddress, { value: 1n })
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().depositAdapter.depositWETHForWeETH(1n, avatar.address)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        erc20().attach(eETH).approve(contracts.mainnet.etherfi.weEth, 1n)
+      ).toBeForbidden()
+      await expect(
+        erc20().approve(contracts.mainnet.etherfi.depositAdapter, 1n)
+      ).toBeForbidden()
     })
   })
 

@@ -21,6 +21,7 @@ import { PermissionList } from "@/types"
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
+  etherfiWithdrawalAssistant,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
 
@@ -53,20 +54,35 @@ export default (parameters: Parameters) =>
     allow.mainnet.weth.withdraw(),
     allow.mainnet.weth.deposit({ send: true }),
 
-    // ether.fi - stake ETH for eETH / weETH, wrap/unwrap, withdraw through the
-    // onchain-accounting assistant (delegatecall) so the Withdraw Request NFT is tracked by
-    // the NAV adapter. Same block as eth-alpha-fund.
+    // ether.fi - stake ETH (or WETH via the deposit adapter) for eETH / weETH, wrap/unwrap,
+    // withdraw through the v2 onchain-accounting assistant (delegatecall, addresses.ts) so each
+    // Withdraw Request NFT is filed with the adapter this fund's NAV reads. Direct
+    // LiquidityPool.requestWithdraw / NFT claimWithdraw are not scoped: an unfiled request drops
+    // out of NAV until claimed. Same block as eth-alpha-fund, plus the WETH route.
     allow.mainnet.etherfi.liquidityPool["deposit()"]({ send: true }),
     allowErc20Approve([eETH], [contracts.mainnet.etherfi.liquidityPool]),
-    allow.mainnet.etherfi.assistant.requestWithdraw(undefined, {
-      delegatecall: true,
-    }),
-    allow.mainnet.etherfi.assistant.claimWithdraw(undefined, {
-      delegatecall: true,
-    }),
+    {
+      ...allow.mainnet.etherfi.assistant.requestWithdraw(undefined, {
+        delegatecall: true,
+      }),
+      targetAddress: etherfiWithdrawalAssistant,
+    },
+    {
+      ...allow.mainnet.etherfi.assistant.claimWithdraw(undefined, {
+        delegatecall: true,
+      }),
+      targetAddress: etherfiWithdrawalAssistant,
+    },
     allow.mainnet.etherfi.depositAdapter.depositETHForWeETH(undefined, {
       send: true,
     }),
+    // Deposit adapter, WETH route: pulls WETH, stakes it and sends the weETH to msg.sender (the
+    // avatar). Referral pinned to the avatar.
+    allowErc20Approve([WETH], [contracts.mainnet.etherfi.depositAdapter]),
+    allow.mainnet.etherfi.depositAdapter.depositWETHForWeETH(
+      undefined,
+      c.avatar
+    ),
     allowErc20Approve([eETH], [contracts.mainnet.etherfi.weEth]),
     allow.mainnet.etherfi.weEth.wrap(),
     allow.mainnet.etherfi.weEth.unwrap(),

@@ -31,6 +31,7 @@ import {
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
+  etherfiWithdrawalAssistant,
 } from "../../addresses"
 import { parameters } from "../../instances/main_prod"
 import allowedCalls from "./permissions/calls"
@@ -165,12 +166,31 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
 
     it("requests and claims withdrawals through the assistant (delegatecall)", async () => {
+      // attach() is typed as the bare contract; at runtime it returns the test wrapper
+      const assistant = () =>
+        etherfi().assistant.attach(
+          etherfiWithdrawalAssistant
+        ) as unknown as ReturnType<typeof etherfi>["assistant"]
+      await expect(assistant().requestWithdraw.delegateCall(1n)).toBeAllowed()
+      await expect(assistant().claimWithdraw.delegateCall(1n)).toBeAllowed()
+    })
+
+    it("does not delegatecall v1's assistant (it files with another NAV adapter)", async () => {
       await expect(
         etherfi().assistant.requestWithdraw.delegateCall(1n)
-      ).toBeAllowed()
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
       await expect(
         etherfi().assistant.claimWithdraw.delegateCall(1n)
-      ).toBeAllowed()
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+
+    it("does not claim on the WithdrawRequestNFT directly", async () => {
+      await expect(
+        etherfi().withdrawRequestNft.claimWithdraw(1n)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        etherfi().withdrawRequestNft.batchClaimWithdraw([1n])
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
     })
 
     it("does not delegatecall into other ether.fi contracts", async () => {
@@ -182,12 +202,40 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden(Status.DelegateCallNotAllowed)
     })
 
-    it("stakes ETH for weETH through the deposit adapter, ETH only", async () => {
+    it("stakes ETH for weETH through the deposit adapter", async () => {
       await expect(
         etherfi().depositAdapter.depositETHForWeETH(ZeroAddress, { value: 1n })
       ).toBeAllowed()
+    })
+
+    it("stakes WETH for weETH through the deposit adapter, referral = avatar", async () => {
       await expect(
-        etherfi().depositAdapter.depositWETHForWeETH(1n, ZeroAddress)
+        erc20().approve(contracts.mainnet.etherfi.depositAdapter, 1n)
+      ).toBeAllowed()
+      await expect(
+        etherfi().depositAdapter.depositWETHForWeETH(1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        etherfi().depositAdapter.depositWETHForWeETH(1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("approves only WETH to the deposit adapter", async () => {
+      for (const token of [stETH, wstETH, eETH]) {
+        await expect(
+          erc20()
+            .attach(token)
+            .approve(contracts.mainnet.etherfi.depositAdapter, 1n)
+        ).toBeForbidden()
+      }
+    })
+
+    it("does not request withdrawals on the LiquidityPool directly", async () => {
+      await expect(
+        etherfi().liquidityPool.requestWithdraw(avatar.address, 1n)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(
+        etherfi().liquidityPool.requestWithdraw(stranger, 1n)
       ).toBeForbidden(Status.FunctionNotAllowed)
     })
 

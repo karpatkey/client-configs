@@ -16,6 +16,7 @@ import { PermissionList } from "@/types"
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
+  etherfiWithdrawalAssistant,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
 
@@ -75,6 +76,25 @@ export default (parameters: Parameters) =>
     {
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH)),
       targetAddress: compoundV3.cUSDCv3,
+    },
+
+    // ether.fi - unwrap weETH to eETH, then request the withdrawal and claim the ETH through
+    // the v2 onchain-accounting assistant (delegatecall, as on MANAGER), which files each
+    // request with the NAV adapter. It requests with recipient = address(this), the avatar, and
+    // claims only NFTs the avatar owns. No direct LiquidityPool / NFT calls, no staking, no wrap:
+    // EXIT cannot mint eETH / weETH.
+    allow.mainnet.etherfi.weEth.unwrap(),
+    {
+      ...allow.mainnet.etherfi.assistant.requestWithdraw(undefined, {
+        delegatecall: true,
+      }),
+      targetAddress: etherfiWithdrawalAssistant,
+    },
+    {
+      ...allow.mainnet.etherfi.assistant.claimWithdraw(undefined, {
+        delegatecall: true,
+      }),
+      targetAddress: etherfiWithdrawalAssistant,
     },
 
     // Morpho Vaults - withdraw / redeem / force deallocate to the avatar
