@@ -171,6 +171,33 @@ export default (parameters: Parameters) =>
     // Shares contract - redemptions are paid by the shares contract pulling the asset from the
     // avatar (safeTransferFrom(avatar, receiver)), so it needs an allowance on every asset the
     // fund settles in. WETH was approved (max) at deploy; wstETH (added via updateAsset with
-    // canRedeem = true) still has 0. Scoped so either can be set, topped up or reset to 0.
+    // canRedeem = false) still has 0 and needs this approval before canRedeem is flipped to
+    // true. Scoped so either can be set, topped up or reset to 0.
     allowErc20Approve([WETH, wstETH], [parameters.shares]),
+
+    // Merkl - Claim incentives accrued by the avatar (Aave v4 borrow rebates, Morpho vault
+    // campaigns). Also the parent permission for the HARVESTER sub-role, which runs through
+    // this role. `users` is pinned to the avatar Safe so rewards can never be claimed to a
+    // third party; `tokens`/`amounts`/`proofs` stay open because the merkle proof binds them.
+    // One `c.or` branch per array length (number of reward tokens in a single claim).
+    allow.mainnet.merkl.angleDistributor.claim(
+      c.or(
+        [parameters.avatar],
+        [parameters.avatar, parameters.avatar],
+        [parameters.avatar, parameters.avatar, parameters.avatar],
+        [
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+        ],
+        [
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+        ]
+      )
+    ),
   ] satisfies PermissionList

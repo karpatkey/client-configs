@@ -9,7 +9,7 @@ import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
 } from "../../addresses"
-import { parameters } from "../../instances/main_prod"
+import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
 
