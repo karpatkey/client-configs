@@ -1,5 +1,4 @@
 import {
-  AbiCoder,
   id,
   keccak256,
   parseUnits,
@@ -20,7 +19,6 @@ import {
   eETH,
   MORPHO,
   morpho,
-  rETH,
   stETH,
   USDC,
   USDG,
@@ -33,7 +31,6 @@ import {
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
-  uniswapV4WstethWeethPoolKey as key,
 } from "../../addresses"
 import { parameters } from "../../instances/main_prod"
 import allowedCalls from "./permissions/calls"
@@ -76,49 +73,6 @@ const cowOrder = (
     30 * 60,
     0
   )
-
-const abi = AbiCoder.defaultAbiCoder()
-
-// Uniswap v4 unlockData = abi.encode(bytes actions, bytes[] params)
-const unlock = (actions: string, params: string[]) =>
-  abi.encode(["bytes", "bytes[]"], [actions, params])
-const mintParams = (
-  poolKey: readonly [string, string, number, number, string],
-  owner: string
-) =>
-  abi.encode(
-    [
-      "(address,address,uint24,int24,address)",
-      "int24",
-      "int24",
-      "uint256",
-      "uint128",
-      "uint128",
-      "address",
-      "bytes",
-    ],
-    [poolKey, -10, 10, 1000n, 10n ** 18n, 10n ** 18n, owner, "0x"]
-  )
-const poolKey = [
-  key.currency0,
-  key.currency1,
-  key.fee,
-  key.tickSpacing,
-  key.hooks,
-] as const
-const modifyParams = abi.encode(
-  ["uint256", "uint256", "uint128", "uint128", "bytes"],
-  [1n, 1000n, 0n, 0n, "0x"]
-)
-const burnParams = abi.encode(
-  ["uint256", "uint128", "uint128", "bytes"],
-  [1n, 0n, 0n, "0x"]
-)
-const pair = (c0: string, c1: string) =>
-  abi.encode(["address", "address"], [c0, c1])
-const pairTo = (c0: string, c1: string, to: string) =>
-  abi.encode(["address", "address", "address"], [c0, c1, to])
-const deadline = 2n ** 48n
 
 describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
   beforeAll(async () => {
@@ -638,126 +592,6 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       await expect(claim([stranger])).toBeForbidden()
       await expect(claim([parameters.avatar, stranger])).toBeForbidden()
       await expect(claim(Array(6).fill(parameters.avatar))).toBeForbidden()
-    })
-  })
-
-  describe("Uniswap v4 wstETH/weETH 0.01%", () => {
-    const posm = () => kit.asMember.uniswapV4.positionManager
-    const positionManager = contracts.mainnet.uniswapV4.positionManager
-    const iface = () => kit.asMember.uniswapV4.positionManager.interface
-    const mintCall = (
-      poolKeyArg:
-        | typeof poolKey
-        | readonly [string, string, number, number, string],
-      owner: string,
-      settle = pair(wstETH, weETH)
-    ) =>
-      iface().encodeFunctionData("modifyLiquidities", [
-        unlock("0x020d", [mintParams(poolKeyArg, owner), settle]),
-        deadline,
-      ])
-    // TAKE_PAIR is pinned to the Portfolio Safe as exact bytes (parameters.avatar)
-    const takeToSafe = pairTo(wstETH, weETH, parameters.avatar)
-
-    it("approves wstETH / weETH to Permit2 and Permit2 to the PositionManager", async () => {
-      await expect(
-        erc20().attach(wstETH).approve(contracts.mainnet.uniswap.permit2, 1n)
-      ).toBeAllowed()
-      await expect(
-        kit.asMember.uniswap.permit2.approve(weETH, positionManager, 1n, 0)
-      ).toBeAllowed()
-      await expect(
-        kit.asMember.uniswap.permit2.approve(weETH, stranger, 1n, 0)
-      ).toBeForbidden()
-      await expect(
-        kit.asMember.uniswap.permit2.approve(WETH, positionManager, 1n, 0)
-      ).toBeForbidden()
-    })
-
-    it("mints through multicall, NFT to the avatar", async () => {
-      await expect(
-        posm().multicall([mintCall(poolKey, avatar.address)])
-      ).toBeAllowed()
-    })
-
-    it("does not mint to a stranger, in another pool, or more than one call", async () => {
-      await expect(
-        posm().multicall([mintCall(poolKey, stranger)])
-      ).toBeForbidden()
-      await expect(
-        posm().multicall([
-          mintCall(
-            [key.currency0, key.currency1, 500, 10, key.hooks],
-            avatar.address
-          ),
-        ])
-      ).toBeForbidden()
-      await expect(
-        posm().multicall([
-          mintCall(poolKey, avatar.address),
-          mintCall(poolKey, avatar.address),
-        ])
-      ).toBeForbidden()
-      await expect(
-        posm().multicall([mintCall(poolKey, avatar.address, pair(rETH, weETH))])
-      ).toBeForbidden()
-      // mint directly on modifyLiquidities is not in the pattern
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x020d", [
-            mintParams(poolKey, avatar.address),
-            pair(wstETH, weETH),
-          ]),
-          deadline
-        )
-      ).toBeForbidden()
-    })
-
-    it("increases, decreases and burns, tokens to the Safe", async () => {
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x000d", [modifyParams, pair(wstETH, weETH)]),
-          deadline
-        )
-      ).toBeAllowed()
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x0111", [modifyParams, takeToSafe]),
-          deadline
-        )
-      ).toBeAllowed()
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x0311", [burnParams, takeToSafe]),
-          deadline
-        )
-      ).toBeAllowed()
-    })
-
-    it("does not take to a stranger, add actions or settle other tokens", async () => {
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x0111", [modifyParams, pairTo(wstETH, weETH, stranger)]),
-          deadline
-        )
-      ).toBeForbidden()
-      // DECREASE + TAKE_PAIR + SWEEP: an extra action is not in any pattern
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x011114", [
-            modifyParams,
-            takeToSafe,
-            abi.encode(["address", "address"], [wstETH, stranger]),
-          ]),
-          deadline
-        )
-      ).toBeForbidden()
-      await expect(
-        posm().modifyLiquidities(
-          unlock("0x000d", [modifyParams, pair(rETH, weETH)]),
-          deadline
-        )
-      ).toBeForbidden()
     })
   })
 

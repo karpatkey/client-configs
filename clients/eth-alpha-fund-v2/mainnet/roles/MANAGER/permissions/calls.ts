@@ -23,7 +23,6 @@ import {
   aaveV4MainReserve as main,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
-import { modifyWstethWeeth, multicallMintWstethWeeth } from "../../../uniswapV4"
 
 const armWeth = contracts.mainnet.origin.armWeth
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
@@ -188,20 +187,6 @@ export default (parameters: Parameters) =>
     // canRedeem = false) still has 0 and needs this approval before canRedeem is flipped to
     // true. Scoped so either can be set, topped up or reset to 0.
     allowErc20Approve([WETH, wstETH], [parameters.shares]),
-
-    // Uniswap v4 - wstETH/weETH 0.01% LP (no hooks). Funds move through Permit2 to the
-    // PositionManager. modifyLiquidities is limited to increase, decrease/collect and burn, and
-    // multicall to one modifyLiquidities mint; the pool key, currencies and every recipient are
-    // pinned (uniswapV4.ts). Not in defi-kit (only Uniswap v3 is).
-    allowErc20Approve([wstETH, weETH], [contracts.mainnet.uniswap.permit2]),
-    allow.mainnet.uniswap.permit2.approve(
-      c.or(wstETH, weETH),
-      contracts.mainnet.uniswapV4.positionManager
-    ),
-    allow.mainnet.uniswapV4.positionManager.multicall(multicallMintWstethWeeth),
-    allow.mainnet.uniswapV4.positionManager.modifyLiquidities(
-      modifyWstethWeeth(parameters.avatar)
-    ),
 
     // YieldBasis - yb-WETH LT (market 10): deposit WETH and withdraw. Receiver pinned to the
     // avatar. emergency_withdraw is the only exit once the market is killed: it pulls crvUSD

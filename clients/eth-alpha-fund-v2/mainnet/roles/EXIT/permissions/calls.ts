@@ -18,7 +18,6 @@ import {
   aaveV4MainReserve as main,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
-import { decreaseWstethWeeth } from "../../../uniswapV4"
 
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
@@ -107,12 +106,6 @@ export default (parameters: Parameters) =>
     // to the request's withdrawer, the avatar). No deposit.
     allow.mainnet.origin.armWeth.requestRedeem(),
     allow.mainnet.origin.armWeth.claimRedeem(),
-
-    // Uniswap v4 - wstETH/weETH: decrease / collect and burn, tokens to the avatar only. No
-    // mint or increase (uniswapV4.ts).
-    allow.mainnet.uniswapV4.positionManager.modifyLiquidities(
-      decreaseWstethWeeth(parameters.avatar)
-    ),
 
     // YieldBasis - yb-WETH LT: withdraw to the avatar, and emergency_withdraw (the exit once the
     // market is killed; pulls or pays crvUSD). No deposit, no gauge staking.
