@@ -4,7 +4,15 @@ import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { Status } from "@/test/types"
 import { contracts } from "@/contracts"
-import { compoundV3, morpho, USDC, USDT, weETH, WETH, wstETH } from "@/addresses/eth"
+import {
+  compoundV3,
+  morpho,
+  USDC,
+  USDT,
+  weETH,
+  WETH,
+  wstETH,
+} from "@/addresses/eth"
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,

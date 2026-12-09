@@ -1,6 +1,14 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { compoundV3, morpho, USDC, USDG, weETH, WETH, wstETH } from "@/addresses/eth"
+import {
+  compoundV3,
+  morpho,
+  USDC,
+  USDG,
+  weETH,
+  WETH,
+  wstETH,
+} from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -21,8 +29,16 @@ export default (parameters: Parameters) =>
     allow.mainnet.weth.deposit({ send: true }),
 
     // Aave v3 Core and Spark - withdraw supplied WETH / wstETH / weETH to the avatar
-    allow.mainnet.aaveV3.poolCoreV3.withdraw(c.or(WETH, wstETH, weETH), undefined, c.avatar),
-    allow.mainnet.spark.poolV3.withdraw(c.or(WETH, wstETH, weETH), undefined, c.avatar),
+    allow.mainnet.aaveV3.poolCoreV3.withdraw(
+      c.or(WETH, wstETH, weETH),
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.spark.poolV3.withdraw(
+      c.or(WETH, wstETH, weETH),
+      undefined,
+      c.avatar
+    ),
 
     // Aave v4 - repay USDC / USDG on both Spokes, then withdraw the LST collateral
     allowErc20Approve([USDC, USDG], [mainSpoke]),

@@ -62,7 +62,9 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         await expect(pool().withdraw(WETH, 1n, avatar.address)).toBeAllowed()
       })
       it(`${name}: does not borrow WETH`, async () => {
-        await expect(pool().borrow(WETH, 1n, 2, 0, avatar.address)).toBeForbidden()
+        await expect(
+          pool().borrow(WETH, 1n, 2, 0, avatar.address)
+        ).toBeForbidden()
       })
       it(`${name}: does not supply on behalf of a stranger`, async () => {
         await expect(pool().supply(WETH, 1n, stranger, 0)).toBeForbidden()
