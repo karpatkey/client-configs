@@ -28,6 +28,7 @@ import {
   WETH,
   weETH,
   wstETH,
+  YB,
 } from "@/addresses/eth"
 import {
   aaveV4BluechipReserve as bluechip,
@@ -760,7 +761,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("YieldBasis yb-WETH: deposit / withdraw to the avatar, unstaked", () => {
+  describe("YieldBasis yb-WETH: deposit / withdraw to the avatar", () => {
     const lt = () => kit.asMember.yieldBasis.ybWeth
     const ybWeth = contracts.mainnet.yieldBasis.ybWeth
 
@@ -803,6 +804,74 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden()
       await expect(lt().transfer(stranger, 1n)).toBeForbidden()
       await expect(lt().approve(stranger, 1n)).toBeForbidden()
+    })
+  })
+
+  describe("YieldBasis yb-WETH gauge: stake, unstake and claim YB to the avatar", () => {
+    const gauge = () => kit.asMember.yieldBasis.ybWethGauge
+    const ybWethGauge = contracts.mainnet.yieldBasis.ybWethGauge
+
+    it("approves yb-WETH to the gauge only", async () => {
+      await expect(
+        erc20()
+          .attach(contracts.mainnet.yieldBasis.ybWeth)
+          .approve(ybWethGauge, 1n)
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(WETH).approve(ybWethGauge, 1n)
+      ).toBeForbidden()
+    })
+
+    it("stakes, unstakes and claims YB to the avatar", async () => {
+      await expect(gauge().deposit(1n, avatar.address)).toBeAllowed()
+      await expect(
+        gauge().withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        gauge().redeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        gauge()["claim(address,address)"](YB, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("does not stake, unstake or claim for a stranger", async () => {
+      await expect(gauge().deposit(1n, stranger)).toBeForbidden()
+      await expect(
+        gauge().withdraw(1n, stranger, avatar.address)
+      ).toBeForbidden()
+      await expect(
+        gauge().withdraw(1n, avatar.address, stranger)
+      ).toBeForbidden()
+      await expect(gauge().redeem(1n, stranger, avatar.address)).toBeForbidden()
+      await expect(gauge().redeem(1n, avatar.address, stranger)).toBeForbidden()
+      await expect(
+        gauge()["claim(address,address)"](YB, stranger)
+      ).toBeForbidden()
+    })
+
+    it("does not claim another reward token, mint, transfer or touch admin functions", async () => {
+      await expect(
+        gauge()["claim(address,address)"](WETH, avatar.address)
+      ).toBeForbidden()
+      await expect(gauge().mint(1n, avatar.address)).toBeForbidden()
+      await expect(gauge().transfer(stranger, 1n)).toBeForbidden()
+      await expect(gauge().approve(stranger, 1n)).toBeForbidden()
+      await expect(gauge().add_reward(WETH, stranger)).toBeForbidden()
+    })
+
+    it("does not stake into another gauge", async () => {
+      await expect(
+        gauge().attach(stranger).deposit(1n, avatar.address)
+      ).toBeForbidden()
+    })
+
+    it("sells YB for WETH on CowSwap, never buys it", async () => {
+      await expect(
+        erc20().attach(YB).approve(cowSwap.gpv2VaultRelayer, 1n)
+      ).toBeAllowed()
+      await expect(cowOrder(YB, WETH)).toBeAllowed()
+      await expect(cowOrder(WETH, YB)).toBeForbidden()
     })
   })
 })

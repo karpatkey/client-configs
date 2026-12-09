@@ -1,5 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
+import { YB } from "@/addresses/eth"
 import { PermissionList } from "@/types"
 import { Parameters } from "../../../parameters"
 
@@ -10,7 +11,6 @@ export default (parameters: Parameters) =>
     // `users` is pinned to the avatar Safe so the role can never claim to a third party;
     // `tokens`/`amounts`/`proofs` stay open because the merkle proof binds them. One `c.or`
     // branch per array length (number of reward tokens settled in a single claim).
-    // YieldBasis YB claims are added with the YieldBasis permissions (PUR 2).
     allow.mainnet.merkl.angleDistributor.claim(
       c.or(
         [parameters.avatar],
@@ -30,5 +30,12 @@ export default (parameters: Parameters) =>
           parameters.avatar,
         ]
       )
+    ),
+
+    // YieldBasis - claim YB emissions from the yb-WETH gauge. claim(reward, user) always
+    // pays `user`, pinned to the avatar Safe; reward pinned to YB. Claim-only.
+    allow.mainnet.yieldBasis.ybWethGauge["claim(address,address)"](
+      YB,
+      parameters.avatar
     ),
   ] satisfies PermissionList

@@ -9,6 +9,7 @@ import {
   weETH,
   WETH,
   wstETH,
+  YB,
 } from "@/addresses/eth"
 
 export default [
@@ -28,10 +29,10 @@ export default [
   allowAction.lido.deposit(),
 
   // CowSwap - rotate between WETH and the LSTs, and between the two borrowed stablecoins;
-  // sell claimed MORPHO rewards; crvUSD both ways for the YieldBasis emergency_withdraw.
+  // sell claimed MORPHO and YB rewards; crvUSD both ways for the YieldBasis emergency_withdraw.
   // Proceeds go to the avatar only (defi-kit pins the receiver).
   allowAction.cowswap.swap({
-    sell: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG, MORPHO],
+    sell: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG, MORPHO, YB],
     buy: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG],
   }),
 

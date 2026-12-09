@@ -115,7 +115,7 @@ export default (parameters: Parameters) =>
     ),
 
     // YieldBasis - yb-WETH LT: withdraw to the avatar, and emergency_withdraw (the exit once the
-    // market is killed; pulls or pays crvUSD). No deposit.
+    // market is killed; pulls or pays crvUSD). No deposit, no gauge staking.
     allowErc20Approve([crvUSD], [contracts.mainnet.yieldBasis.ybWeth]),
     allow.mainnet.yieldBasis.ybWeth["withdraw(uint256,uint256,address)"](
       undefined,
@@ -126,4 +126,11 @@ export default (parameters: Parameters) =>
       undefined,
       c.avatar
     ),
+    // yb-WETH gauge: unstake to the avatar only, no stake.
+    allow.mainnet.yieldBasis.ybWethGauge.withdraw(
+      undefined,
+      c.avatar,
+      c.avatar
+    ),
+    allow.mainnet.yieldBasis.ybWethGauge.redeem(undefined, c.avatar, c.avatar),
   ] satisfies PermissionList

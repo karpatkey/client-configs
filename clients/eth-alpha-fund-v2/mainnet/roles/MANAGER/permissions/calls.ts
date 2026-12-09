@@ -10,6 +10,7 @@ import {
   weETH,
   WETH,
   wstETH,
+  YB,
 } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import {
@@ -202,11 +203,10 @@ export default (parameters: Parameters) =>
       modifyWstethWeeth(parameters.avatar)
     ),
 
-    // YieldBasis - yb-WETH LT (market 10): deposit WETH and withdraw, unstaked (unstaked shares
-    // earn the pool fees). Receiver pinned to the avatar. emergency_withdraw is the only exit
-    // once the market is killed: it pulls crvUSD from the avatar to repay the LT's debt (or
-    // pays surplus crvUSD out), hence the crvUSD approval. Not scoped: gauge staking, YB claims,
-    // the default-receiver overloads and admin functions. Not in defi-kit.
+    // YieldBasis - yb-WETH LT (market 10): deposit WETH and withdraw. Receiver pinned to the
+    // avatar. emergency_withdraw is the only exit once the market is killed: it pulls crvUSD
+    // from the avatar to repay the LT's debt (or pays surplus crvUSD out), hence the crvUSD
+    // approval. Not scoped: the default-receiver overloads and admin functions. Not in defi-kit.
     allowErc20Approve([WETH, crvUSD], [contracts.mainnet.yieldBasis.ybWeth]),
     allow.mainnet.yieldBasis.ybWeth["deposit(uint256,uint256,uint256,address)"](
       undefined,
@@ -221,6 +221,24 @@ export default (parameters: Parameters) =>
     ),
     allow.mainnet.yieldBasis.ybWeth["emergency_withdraw(uint256,address)"](
       undefined,
+      c.avatar
+    ),
+    // yb-WETH gauge (ERC-4626 over yb-WETH, pays YB emissions). Unstaked is the default
+    // posture (unstaked shares earn the pool fees); staking swaps those fees for YB. Shares,
+    // owner and YB claims pinned to the avatar. claim(reward, user) always pays `user`.
+    allowErc20Approve(
+      [contracts.mainnet.yieldBasis.ybWeth],
+      [contracts.mainnet.yieldBasis.ybWethGauge]
+    ),
+    allow.mainnet.yieldBasis.ybWethGauge.deposit(undefined, c.avatar),
+    allow.mainnet.yieldBasis.ybWethGauge.withdraw(
+      undefined,
+      c.avatar,
+      c.avatar
+    ),
+    allow.mainnet.yieldBasis.ybWethGauge.redeem(undefined, c.avatar, c.avatar),
+    allow.mainnet.yieldBasis.ybWethGauge["claim(address,address)"](
+      YB,
       c.avatar
     ),
 

@@ -134,6 +134,7 @@ export const wNXM = "0x0d438F3b5175Bebc262bF23753C1E53d03432bDE"
 export const wstETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
 export const XAUt = "0x68749665FF8D2d112Fa859AA293F07A622782F38"
 export const x3CRV = "0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490"
+export const YB = "0x01791F726B4103694969820be083196cC7c045fF" // YieldBasis governance / gauge emissions token
 export const wstUSR = "0x1202F5C7b4B9E47a1A484E8B270be34dbbC75055"
 
 // Protocols
