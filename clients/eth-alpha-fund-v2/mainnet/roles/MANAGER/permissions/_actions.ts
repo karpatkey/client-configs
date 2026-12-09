@@ -1,5 +1,6 @@
 import { allow as allowAction } from "defi-kit/eth"
 import {
+  crvUSD,
   MORPHO,
   morpho,
   stETH,
@@ -27,10 +28,11 @@ export default [
   allowAction.lido.deposit(),
 
   // CowSwap - rotate between WETH and the LSTs, and between the two borrowed stablecoins;
-  // sell claimed MORPHO rewards. Proceeds go to the avatar only (defi-kit pins the receiver).
+  // sell claimed MORPHO rewards; crvUSD both ways for the YieldBasis emergency_withdraw.
+  // Proceeds go to the avatar only (defi-kit pins the receiver).
   allowAction.cowswap.swap({
-    sell: [WETH, stETH, wstETH, weETH, USDC, USDG, MORPHO],
-    buy: [WETH, stETH, wstETH, weETH, USDC, USDG],
+    sell: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG, MORPHO],
+    buy: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG],
   }),
 
   // Morpho Vaults - kpk ETH Yield v2 (strategy 5: idle WETH) and kpk USDC Yield v2

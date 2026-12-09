@@ -2,6 +2,7 @@ import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
 import {
   compoundV3,
+  crvUSD,
   eETH,
   morpho,
   USDC,
@@ -21,7 +22,9 @@ import {
   aaveV4MainReserve as main,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
+import { modifyWstethWeeth, multicallMintWstethWeeth } from "../../../uniswapV4"
 
+const armWeth = contracts.mainnet.origin.armWeth
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
 
@@ -168,12 +171,58 @@ export default (parameters: Parameters) =>
       targetAddress: vault,
     })),
 
+    // Origin ARM - WETH ARM (MultiAssetARM): buys discounted LSTs and redeems them through the
+    // Lido / ether.fi queues. deposit(assets) mints the shares to the caller (the avatar);
+    // requestRedeem burns the caller's shares into a request whose `withdrawer` is the caller,
+    // and claimRedeem pays WETH to that withdrawer only. Not scoped: the receiver overload of
+    // deposit, swaps, operator/owner functions and the base-asset redeem paths (operator-only).
+    allowErc20Approve([WETH], [armWeth]),
+    allow.mainnet.origin.armWeth["deposit(uint256)"](),
+    allow.mainnet.origin.armWeth.requestRedeem(),
+    allow.mainnet.origin.armWeth.claimRedeem(),
+
     // Shares contract - redemptions are paid by the shares contract pulling the asset from the
     // avatar (safeTransferFrom(avatar, receiver)), so it needs an allowance on every asset the
     // fund settles in. WETH was approved (max) at deploy; wstETH (added via updateAsset with
     // canRedeem = false) still has 0 and needs this approval before canRedeem is flipped to
     // true. Scoped so either can be set, topped up or reset to 0.
     allowErc20Approve([WETH, wstETH], [parameters.shares]),
+
+    // Uniswap v4 - wstETH/weETH 0.01% LP (no hooks). Funds move through Permit2 to the
+    // PositionManager. modifyLiquidities is limited to increase, decrease/collect and burn, and
+    // multicall to one modifyLiquidities mint; the pool key, currencies and every recipient are
+    // pinned (uniswapV4.ts). Not in defi-kit (only Uniswap v3 is).
+    allowErc20Approve([wstETH, weETH], [contracts.mainnet.uniswap.permit2]),
+    allow.mainnet.uniswap.permit2.approve(
+      c.or(wstETH, weETH),
+      contracts.mainnet.uniswapV4.positionManager
+    ),
+    allow.mainnet.uniswapV4.positionManager.multicall(multicallMintWstethWeeth),
+    allow.mainnet.uniswapV4.positionManager.modifyLiquidities(
+      modifyWstethWeeth(parameters.avatar)
+    ),
+
+    // YieldBasis - yb-WETH LT (market 10): deposit WETH and withdraw, unstaked (unstaked shares
+    // earn the pool fees). Receiver pinned to the avatar. emergency_withdraw is the only exit
+    // once the market is killed: it pulls crvUSD from the avatar to repay the LT's debt (or
+    // pays surplus crvUSD out), hence the crvUSD approval. Not scoped: gauge staking, YB claims,
+    // the default-receiver overloads and admin functions. Not in defi-kit.
+    allowErc20Approve([WETH, crvUSD], [contracts.mainnet.yieldBasis.ybWeth]),
+    allow.mainnet.yieldBasis.ybWeth["deposit(uint256,uint256,uint256,address)"](
+      undefined,
+      undefined,
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.yieldBasis.ybWeth["withdraw(uint256,uint256,address)"](
+      undefined,
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.yieldBasis.ybWeth["emergency_withdraw(uint256,address)"](
+      undefined,
+      c.avatar
+    ),
 
     // Merkl - Claim incentives accrued by the avatar (Aave v4 borrow rebates, Morpho vault
     // campaigns). Also the parent permission for the HARVESTER sub-role, which runs through

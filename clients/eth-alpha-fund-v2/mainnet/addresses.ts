@@ -1,3 +1,5 @@
+import { weETH, wstETH } from "@/addresses/eth"
+
 // Aave v4 reserve ids. The v4 Spoke identifies reserves by a positional `uint256 reserveId`,
 // not by token address: a (hub, asset) pair maps to one reserve. Read onchain with
 // `getReserve(uint256)` on 9 Dec 2026. Every scoped call pins them, so a reserve listed later
@@ -20,4 +22,15 @@ export const aaveV4BluechipReserve = {
   usdcPrime: 4, // USDC, Prime Hub - borrowable
   usdcCore: 7, // USDC, Core Hub - borrowable
   usdgCore: 11, // USDG, Core Hub - borrowable
+} as const
+
+// Uniswap v4 wstETH/weETH 0.01% pool, id
+// 0x034ccdd486fef2d354315b8a9efa2221bf3c2173e59c247516de4d890d3a80f1 (keccak of this key, and
+// the PositionManager's poolKeys(), checked onchain 9 Dec 2026). No hooks.
+export const uniswapV4WstethWeethPoolKey = {
+  currency0: wstETH, // sorts below weETH
+  currency1: weETH,
+  fee: 100,
+  tickSpacing: 1,
+  hooks: "0x0000000000000000000000000000000000000000",
 } as const

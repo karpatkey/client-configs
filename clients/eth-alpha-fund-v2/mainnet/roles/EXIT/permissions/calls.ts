@@ -2,6 +2,7 @@ import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
 import {
   compoundV3,
+  crvUSD,
   morpho,
   USDC,
   USDG,
@@ -17,6 +18,7 @@ import {
   aaveV4MainReserve as main,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
+import { decreaseWstethWeeth } from "../../../uniswapV4"
 
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
@@ -100,4 +102,28 @@ export default (parameters: Parameters) =>
         targetAddress: vault,
       },
     ]),
+
+    // Origin ARM - WETH ARM: request a redeem of the avatar's shares and claim the WETH (paid
+    // to the request's withdrawer, the avatar). No deposit.
+    allow.mainnet.origin.armWeth.requestRedeem(),
+    allow.mainnet.origin.armWeth.claimRedeem(),
+
+    // Uniswap v4 - wstETH/weETH: decrease / collect and burn, tokens to the avatar only. No
+    // mint or increase (uniswapV4.ts).
+    allow.mainnet.uniswapV4.positionManager.modifyLiquidities(
+      decreaseWstethWeeth(parameters.avatar)
+    ),
+
+    // YieldBasis - yb-WETH LT: withdraw to the avatar, and emergency_withdraw (the exit once the
+    // market is killed; pulls or pays crvUSD). No deposit.
+    allowErc20Approve([crvUSD], [contracts.mainnet.yieldBasis.ybWeth]),
+    allow.mainnet.yieldBasis.ybWeth["withdraw(uint256,uint256,address)"](
+      undefined,
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.yieldBasis.ybWeth["emergency_withdraw(uint256,address)"](
+      undefined,
+      c.avatar
+    ),
   ] satisfies PermissionList

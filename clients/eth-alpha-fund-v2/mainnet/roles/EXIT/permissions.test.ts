@@ -1,4 +1,4 @@
-import { id, keccak256, parseUnits, toUtf8Bytes } from "ethers"
+import { AbiCoder, id, keccak256, parseUnits, toUtf8Bytes } from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -7,6 +7,7 @@ import { contracts } from "@/contracts"
 import {
   compoundV3,
   cowSwap,
+  crvUSD,
   DAI,
   morpho,
   stETH,
@@ -20,6 +21,7 @@ import {
 import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
+  uniswapV4WstethWeethPoolKey as key,
 } from "../../addresses"
 import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
@@ -59,6 +61,24 @@ const cowOrder = (
     30 * 60,
     0
   )
+
+const abi = AbiCoder.defaultAbiCoder()
+const unlock = (actions: string, params: string[]) =>
+  abi.encode(["bytes", "bytes[]"], [actions, params])
+const modifyParams = abi.encode(
+  ["uint256", "uint256", "uint128", "uint128", "bytes"],
+  [1n, 1000n, 0n, 0n, "0x"]
+)
+const burnParams = abi.encode(
+  ["uint256", "uint128", "uint128", "bytes"],
+  [1n, 0n, 0n, "0x"]
+)
+const pairTo = (to: string) =>
+  abi.encode(
+    ["address", "address", "address"],
+    [key.currency0, key.currency1, to]
+  )
+const deadline = 2n ** 48n
 
 describe("eth-alpha-fund-v2 mainnet EXIT", () => {
   beforeAll(async () => {
@@ -270,5 +290,82 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
         await expect(pool().supply(WETH, 1n, avatar.address, 0)).toBeForbidden()
       })
     }
+  })
+
+  describe("Origin ARM (WETH): redeem only", () => {
+    const arm = () => kit.asMember.origin.armWeth
+    it("requests and claims a redeem", async () => {
+      await expect(arm().requestRedeem(1n)).toBeAllowed()
+      await expect(arm().claimRedeem(0n)).toBeAllowed()
+    })
+    it("never deposits", async () => {
+      await expect(arm()["deposit(uint256)"](1n)).toBeForbidden()
+      await expect(
+        erc20().attach(WETH).approve(contracts.mainnet.origin.armWeth, 1n)
+      ).toBeForbidden()
+    })
+  })
+
+  describe("Uniswap v4 wstETH/weETH: decrease / collect and burn only", () => {
+    const posm = () => kit.asMember.uniswapV4.positionManager
+    it("decreases and burns to the avatar", async () => {
+      await expect(
+        posm().modifyLiquidities(
+          unlock("0x0111", [modifyParams, pairTo(parameters.avatar)]),
+          deadline
+        )
+      ).toBeAllowed()
+      await expect(
+        posm().modifyLiquidities(
+          unlock("0x0311", [burnParams, pairTo(parameters.avatar)]),
+          deadline
+        )
+      ).toBeAllowed()
+    })
+    it("does not take to a stranger, increase or mint", async () => {
+      await expect(
+        posm().modifyLiquidities(
+          unlock("0x0111", [modifyParams, pairTo(stranger)]),
+          deadline
+        )
+      ).toBeForbidden()
+      await expect(
+        posm().modifyLiquidities(
+          unlock("0x000d", [
+            modifyParams,
+            abi.encode(["address", "address"], [key.currency0, key.currency1]),
+          ]),
+          deadline
+        )
+      ).toBeForbidden()
+    })
+  })
+
+  describe("YieldBasis yb-WETH: withdraw only, to the avatar", () => {
+    const lt = () => kit.asMember.yieldBasis.ybWeth
+    it("withdraws and emergency-withdraws to the avatar", async () => {
+      await expect(
+        erc20().attach(crvUSD).approve(contracts.mainnet.yieldBasis.ybWeth, 1n)
+      ).toBeAllowed()
+      await expect(
+        lt()["withdraw(uint256,uint256,address)"](1n, 0n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        lt()["emergency_withdraw(uint256,address)"](1n, avatar.address)
+      ).toBeAllowed()
+    })
+    it("does not withdraw to a stranger or deposit", async () => {
+      await expect(
+        lt()["withdraw(uint256,uint256,address)"](1n, 0n, stranger)
+      ).toBeForbidden()
+      await expect(
+        lt()["deposit(uint256,uint256,uint256,address)"](
+          1n,
+          1n,
+          0n,
+          avatar.address
+        )
+      ).toBeForbidden()
+    })
   })
 })

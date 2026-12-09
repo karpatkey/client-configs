@@ -1,11 +1,12 @@
 import { allow as allowAction } from "defi-kit/eth"
-import { stETH, USDC, USDG, weETH, WETH, wstETH } from "@/addresses/eth"
+import { crvUSD, stETH, USDC, USDG, weETH, WETH, wstETH } from "@/addresses/eth"
 
 export default [
   // CowSwap - unwind to WETH (redemptions settle in WETH) and USDC <-> USDG to repay. Sell
-  // side only for the LSTs: EXIT cannot buy into a position.
+  // side only for the LSTs: EXIT cannot buy into a position. crvUSD both ways for the
+  // YieldBasis emergency_withdraw (buy it to repay the LT's debt, sell any surplus it pays out).
   allowAction.cowswap.swap({
-    sell: [stETH, wstETH, weETH, USDC, USDG],
-    buy: [WETH, USDC, USDG],
+    sell: [crvUSD, stETH, wstETH, weETH, USDC, USDG],
+    buy: [WETH, crvUSD, USDC, USDG],
   }),
 ]
