@@ -489,50 +489,23 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("H - Curve USDG/USDC atomic swap", () => {
-    it("approves USDC and USDG to the pool, not USDT or a stranger", async () => {
+  describe("H - Curve USDG/USDC: not granted (USDC <-> USDG goes through CowSwap)", () => {
+    it("does not approve USDC or USDG to the pool", async () => {
       await expect(
         erc20().attach(USDC).approve(curvePool, parseUnits("1", 6))
-      ).toBeAllowed()
+      ).toBeForbidden()
       await expect(
         erc20().attach(USDG).approve(curvePool, parseUnits("1", 6))
-      ).toBeAllowed()
-      await expect(
-        erc20().attach(USDT).approve(curvePool, parseUnits("1", 6))
-      ).toBeForbidden()
-      await expect(
-        erc20().attach(USDG).approve(stranger, parseUnits("1", 6))
       ).toBeForbidden()
     })
 
-    it("swaps USDG -> USDC (0 -> 1) and USDC -> USDG (1 -> 0)", async () => {
+    it("does not swap on the pool in either direction", async () => {
       await expect(
         curve()["exchange(int128,int128,uint256,uint256)"](0, 1, 1000000n, 0n)
-      ).toBeAllowed()
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
       await expect(
         curve()["exchange(int128,int128,uint256,uint256)"](1, 0, 1000000n, 0n)
-      ).toBeAllowed()
-    })
-
-    it("forbids other coin indices, the receiver variant and liquidity", async () => {
-      await expect(
-        curve()["exchange(int128,int128,uint256,uint256)"](0, 0, 1n, 0n)
-      ).toBeForbidden()
-      await expect(
-        curve()["exchange(int128,int128,uint256,uint256)"](1, 1, 1n, 0n)
-      ).toBeForbidden()
-      await expect(
-        curve()["exchange(int128,int128,uint256,uint256,address)"](
-          1,
-          0,
-          1n,
-          0n,
-          avatar.address
-        )
-      ).toBeForbidden(Status.FunctionNotAllowed)
-      await expect(
-        curve()["add_liquidity(uint256[],uint256)"]([1n, 1n], 0n)
-      ).toBeForbidden(Status.FunctionNotAllowed)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
     })
   })
 

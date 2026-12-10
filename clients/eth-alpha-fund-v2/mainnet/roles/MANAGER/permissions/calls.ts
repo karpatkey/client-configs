@@ -175,7 +175,7 @@ export default (parameters: Parameters) =>
     // Curve - USDG/USDC StableSwap-NG pool (coins(0) USDG, coins(1) USDC): swap both ways, for
     // a same-transaction repay of a USDG debt. The 4-argument `exchange` pays msg.sender (the
     // avatar); the 5-argument variant with a receiver stays closed. Roles cannot bound
-    // `min_dy`, the caller sets it.
+    // `min_dy`, the caller sets it, so this stays with the Manager Safe: no sub-role grants it.
     allowErc20Approve([USDC, USDG], [curveUsdgUsdcPool]),
     allow.mainnet.curve.usdgUsdcPool["exchange(int128,int128,uint256,uint256)"](
       0,

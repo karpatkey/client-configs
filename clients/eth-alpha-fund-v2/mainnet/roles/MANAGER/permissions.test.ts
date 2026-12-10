@@ -831,7 +831,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("CARRY_TRADE_MANAGER pass-through: Curve USDG/USDC", () => {
+  describe("Curve USDG/USDC (Manager Safe only)", () => {
     const curve = () => kit.asMember.curve.usdgUsdcPool
     const curvePool = contracts.mainnet.curve.usdgUsdcPool
 
