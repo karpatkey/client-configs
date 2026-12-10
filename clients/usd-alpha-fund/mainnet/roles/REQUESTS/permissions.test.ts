@@ -10,14 +10,14 @@ import {
   TODO_OPS,
 } from "@/helpers"
 import { WETH } from "@/addresses/eth"
-// main_prod, not manager_prod: same `shares`, and manager_prod carries TODO_OPS placeholders
-// that ts-jest would reject until ops fill them. Only `shares` is used by the policy.
+// main_prod: same `shares` as manager_prod, and only `shares` is used by the policy; the bands
+// and budget below are test fixtures.
 import { parameters } from "../../instances/main_prod"
 import allowedCalls, { settlementAssets } from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
 
-// Test fixtures only, never recommendations: the band is derived from the fork's last
-// settled prices and the budget is the smallest one that lets a single call through.
+// Test fixtures only, never recommendations: each asset's band is [last settled price, +1] on
+// the fork, and the budget is the smallest one that lets a single call through.
 const FIXTURE_PERIOD = 365 * 24 * 60 * 60
 
 const sharesView = () =>
@@ -46,119 +46,142 @@ const settle = (asset: string, price: bigint) =>
     .attach(parameters.shares)
     .processRequests([], [], asset, price)
 
-describe("usd-alpha-fund REQUESTS - OIV settlement guard", () => {
-  let min = 0n
-  let max = 0n
-  let guard: SettlementGuard
+type Guard = { asset: `0x${string}` } & SettlementGuard
+
+describe("usd-alpha-fund REQUESTS - OIV settlement guard per asset", () => {
+  const bands = new Map<string, { min: bigint; max: bigint }>()
+  const band = (asset: string) => bands.get(asset.toLowerCase())!
+  let guards: Guard[] = []
 
   beforeAll(async () => {
     const shares = sharesView()
-    const prices: bigint[] = []
-    for (const asset of settlementAssets)
-      prices.push(await shares.getFunction("getLastSettledPrice")(asset))
-    min = prices.reduce((a, b) => (a < b ? a : b))
-    max = prices.reduce((a, b) => (a > b ? a : b)) + 1n
-    guard = {
-      sharesPriceMin: min.toString(),
-      sharesPriceMax: max.toString(),
+    for (const asset of settlementAssets) {
+      const p: bigint = await shares.getFunction("getLastSettledPrice")(asset)
+      bands.set(asset.toLowerCase(), { min: p, max: p + 1n })
+    }
+    guards = settlementAssets.map((asset) => ({
+      asset,
+      sharesPriceMin: band(asset).min.toString(),
+      sharesPriceMax: band(asset).max.toString(),
       callAllowance: {
         balance: 1,
         maxRefill: 1,
         refill: 1,
         periodSeconds: FIXTURE_PERIOD,
       },
-    }
+    }))
     await applyPermissions(
       { allowedActions, allowedCalls },
-      { ...parameters, settlementGuard: guard }
+      { ...parameters, settlementGuards: guards }
     )
     await setBudget(1)
   })
 
-  it("allows every pinned asset at both band edges (inclusive)", async () => {
+  it("allows every pinned asset at both edges of its own band (inclusive)", async () => {
     for (const asset of settlementAssets) {
-      await expect(settle(asset, min)).toBeAllowed()
-      await expect(settle(asset, max)).toBeAllowed()
+      await expect(settle(asset, band(asset).min)).toBeAllowed()
+      await expect(settle(asset, band(asset).max)).toBeAllowed()
     }
   })
 
-  it("forbids a price below sharesPriceMin", async () => {
+  it("forbids a price below the asset's sharesPriceMin", async () => {
     for (const asset of settlementAssets)
-      await expect(settle(asset, min - 1n)).toBeForbidden(
-        Status.ParameterLessThanAllowed
+      await expect(settle(asset, band(asset).min - 1n)).toBeForbidden(
+        Status.OrViolation
       )
   })
 
-  it("forbids a price above sharesPriceMax", async () => {
+  it("forbids a price above the asset's sharesPriceMax", async () => {
     for (const asset of settlementAssets)
-      await expect(settle(asset, max + 1n)).toBeForbidden(
-        Status.ParameterGreaterThanAllowed
+      await expect(settle(asset, band(asset).max + 1n)).toBeForbidden(
+        Status.OrViolation
       )
+  })
+
+  it("does not settle one asset inside the other asset's band", async () => {
+    const [usdc, usdt] = settlementAssets
+    await expect(settle(usdt, band(usdc).min)).toBeForbidden(Status.OrViolation)
+    await expect(settle(usdc, band(usdt).min)).toBeForbidden(Status.OrViolation)
   })
 
   it("forbids an asset outside the pin", async () => {
-    await expect(settle(WETH, min)).toBeForbidden()
+    await expect(settle(WETH, band(settlementAssets[0]).min)).toBeForbidden()
   })
 
   it("forbids any call when the call budget is empty", async () => {
     await setBudget(0)
     for (const asset of settlementAssets)
-      await expect(settle(asset, min)).toBeForbidden(
-        Status.CallAllowanceExceeded
-      )
+      await expect(settle(asset, band(asset).min)).toBeForbidden()
     await setBudget(1)
   })
 
   describe("config validation", () => {
     const withGuard = (g: unknown) => () =>
-      allowedCalls({ ...parameters, settlementGuard: g as SettlementGuard })
+      allowedCalls({
+        ...parameters,
+        settlementGuards: [g as Guard, ...guards.slice(1)],
+      })
+    const first = () => guards[0]!
+    const withBudget = (callAllowance: unknown) => () =>
+      allowedCalls({
+        ...parameters,
+        settlementGuards: guards.map((g) => ({ ...g, callAllowance }) as Guard),
+      })
 
-    it("throws when settlementGuard is missing", () => {
+    it("throws when settlementGuards is missing", () => {
       expect(() => allowedCalls({ ...parameters })).toThrow(/missing/)
     })
 
+    it("throws when an asset has no entry", () => {
+      expect(() =>
+        allowedCalls({ ...parameters, settlementGuards: guards.slice(0, 1) })
+      ).toThrow(/missing/)
+    })
+
+    it("throws when the entries disagree on the call budget", () => {
+      expect(
+        withGuard({
+          ...first(),
+          callAllowance: { ...first().callAllowance, refill: 9 },
+        })
+      ).toThrow(/disagree/)
+    })
+
     it("throws while a value is still TODO_OPS", () => {
-      expect(withGuard({ ...guard, sharesPriceMin: TODO_OPS })).toThrow(
+      expect(withGuard({ ...first(), sharesPriceMin: TODO_OPS })).toThrow(
         /TODO_OPS/
       )
       expect(
-        withGuard({
-          ...guard,
-          callAllowance: { ...guard.callAllowance, refill: TODO_OPS },
-        })
+        withBudget({ ...first().callAllowance, refill: TODO_OPS })
       ).toThrow(/TODO_OPS/)
     })
 
     it("throws when the band is empty or inverted", () => {
-      expect(
-        withGuard({ ...guard, sharesPriceMax: guard.sharesPriceMin })
-      ).toThrow(/lower/)
+      const g = first()
+      expect(withGuard({ ...g, sharesPriceMax: g.sharesPriceMin })).toThrow(
+        /lower/
+      )
       expect(
         withGuard({
-          ...guard,
-          sharesPriceMin: guard.sharesPriceMax,
-          sharesPriceMax: guard.sharesPriceMin,
+          ...g,
+          sharesPriceMin: g.sharesPriceMax,
+          sharesPriceMax: g.sharesPriceMin,
         })
       ).toThrow(/lower/)
     })
 
     it("throws on a price that is not a positive integer string", () => {
-      expect(withGuard({ ...guard, sharesPriceMin: "1.5" })).toThrow(/integer/)
-      expect(withGuard({ ...guard, sharesPriceMax: Number(max) })).toThrow(
-        /integer/
-      )
-    })
-
-    it("throws on an unlimited (0) or incomplete call budget", () => {
+      const g = first()
+      expect(withGuard({ ...g, sharesPriceMin: "1.5" })).toThrow(/integer/)
       expect(
-        withGuard({
-          ...guard,
-          callAllowance: { ...guard.callAllowance, maxRefill: 0 },
-        })
-      ).toThrow(/maxRefill/)
-      expect(withGuard({ ...guard, callAllowance: undefined })).toThrow(
-        /callAllowance/
+        withGuard({ ...g, sharesPriceMax: Number(g.sharesPriceMax) })
+      ).toThrow(/integer/)
+    })
+    it("throws on an unlimited (0) or incomplete call budget", () => {
+      expect(withBudget({ ...first().callAllowance, maxRefill: 0 })).toThrow(
+        /maxRefill/
       )
+      expect(withBudget(undefined)).toThrow(/callAllowance/)
     })
   })
 })
