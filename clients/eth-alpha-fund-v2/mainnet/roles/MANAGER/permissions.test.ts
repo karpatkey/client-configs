@@ -300,7 +300,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Origin ARM (WETH): deposit only, redeem not direct", () => {
+  describe("Origin ARM (WETH): deposit, request and claim redeem", () => {
     const arm = () => kit.asMember.origin.armWeth
 
     it("approves WETH to the ARM only", async () => {
@@ -312,17 +312,10 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden()
     })
 
-    it("deposits for the caller", async () => {
+    it("deposits for the caller and redeems", async () => {
       await expect(arm()["deposit(uint256)"](1n)).toBeAllowed()
-    })
-
-    it("does not request or claim a redeem directly (unfiled with the NAV)", async () => {
-      await expect(arm().requestRedeem(1n)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
-      await expect(arm().claimRedeem(0n)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
+      await expect(arm().requestRedeem(1n)).toBeAllowed()
+      await expect(arm().claimRedeem(0n)).toBeAllowed()
     })
 
     it("does not deposit to a receiver or swap", async () => {

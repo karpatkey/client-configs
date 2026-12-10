@@ -568,15 +568,11 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
     })
   })
 
-  describe("Origin ARM (WETH): nothing direct", () => {
+  describe("Origin ARM (WETH): redeem only", () => {
     const arm = () => kit.asMember.origin.armWeth
-    it("does not request or claim a redeem directly (unfiled with the NAV)", async () => {
-      await expect(arm().requestRedeem(1n)).toBeForbidden(
-        Status.TargetAddressNotAllowed
-      )
-      await expect(arm().claimRedeem(0n)).toBeForbidden(
-        Status.TargetAddressNotAllowed
-      )
+    it("requests and claims a redeem", async () => {
+      await expect(arm().requestRedeem(1n)).toBeAllowed()
+      await expect(arm().claimRedeem(0n)).toBeAllowed()
     })
     it("never deposits", async () => {
       await expect(arm()["deposit(uint256)"](1n)).toBeForbidden()
