@@ -218,14 +218,12 @@ export default (parameters: Parameters) =>
     })),
 
     // Origin ARM - WETH ARM (MultiAssetARM): buys discounted LSTs and redeems them through the
-    // Lido / ether.fi queues. deposit(assets) mints the shares to the caller (the avatar);
-    // requestRedeem burns the caller's shares into a request whose `withdrawer` is the caller,
-    // and claimRedeem pays WETH to that withdrawer only. Not scoped: the receiver overload of
-    // deposit, swaps, operator/owner functions and the base-asset redeem paths (operator-only).
+    // Lido / ether.fi queues. deposit(assets) mints the shares to the caller (the avatar). Redeem
+    // is not scoped here: requestRedeem / claimRedeem go through the onchain-accounting ARM
+    // assistant (delegatecall) once it is deployed, so an open request is filed with the NAV.
+    // Not scoped: the receiver overload of deposit, swaps, operator/owner functions.
     allowErc20Approve([WETH], [armWeth]),
     allow.mainnet.origin.armWeth["deposit(uint256)"](),
-    allow.mainnet.origin.armWeth.requestRedeem(),
-    allow.mainnet.origin.armWeth.claimRedeem(),
 
     // Shares contract - redemptions are paid by the shares contract pulling the asset from the
     // avatar (safeTransferFrom(avatar, receiver)), so it needs an allowance on every asset the
