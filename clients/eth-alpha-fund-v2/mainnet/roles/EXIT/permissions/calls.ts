@@ -127,14 +127,9 @@ export default (parameters: Parameters) =>
     allow.mainnet.origin.armWeth.requestRedeem(),
     allow.mainnet.origin.armWeth.claimRedeem(),
 
-    // YieldBasis - yb-WETH LT: withdraw to the avatar, and emergency_withdraw (the exit once the
-    // market is killed; pulls or pays crvUSD). No deposit, no gauge staking.
+    // YieldBasis - yb-WETH LT: emergency_withdraw only (proportional, no swap; pulls or pays
+    // crvUSD). `withdraw` stays with MANAGER: its `min_assets` is set by the caller. No deposit.
     allowErc20Approve([crvUSD], [contracts.mainnet.yieldBasis.ybWeth]),
-    allow.mainnet.yieldBasis.ybWeth["withdraw(uint256,uint256,address)"](
-      undefined,
-      undefined,
-      c.avatar
-    ),
     allow.mainnet.yieldBasis.ybWeth["emergency_withdraw(uint256,address)"](
       undefined,
       c.avatar

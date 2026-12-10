@@ -366,23 +366,26 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
     })
   })
 
-  describe("YieldBasis yb-WETH: withdraw only, to the avatar", () => {
+  describe("YieldBasis yb-WETH: emergency_withdraw only, to the avatar", () => {
     const lt = () => kit.asMember.yieldBasis.ybWeth
-    it("withdraws and emergency-withdraws to the avatar", async () => {
+    it("emergency-withdraws to the avatar", async () => {
       await expect(
         erc20().attach(crvUSD).approve(contracts.mainnet.yieldBasis.ybWeth, 1n)
-      ).toBeAllowed()
-      await expect(
-        lt()["withdraw(uint256,uint256,address)"](1n, 0n, avatar.address)
       ).toBeAllowed()
       await expect(
         lt()["emergency_withdraw(uint256,address)"](1n, avatar.address)
       ).toBeAllowed()
     })
-    it("does not withdraw to a stranger or deposit", async () => {
+    it("does not withdraw (caller-set min_assets), emergency-withdraw to a stranger or deposit", async () => {
+      await expect(
+        lt()["withdraw(uint256,uint256,address)"](1n, 0n, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
       await expect(
         lt()["withdraw(uint256,uint256,address)"](1n, 0n, stranger)
-      ).toBeForbidden()
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(
+        lt()["emergency_withdraw(uint256,address)"](1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
       await expect(
         lt()["deposit(uint256,uint256,uint256,address)"](
           1n,
