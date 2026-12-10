@@ -179,8 +179,7 @@ export default (parameters: Parameters) =>
       ),
     ]),
 
-    // Morpho Vaults - withdraw / redeem to the avatar. No forceDeallocate: its penalty is
-    // charged to the avatar's shares, so it stays with MANAGER.
+    // Morpho Vaults - withdraw / redeem to the avatar
     ...[
       morpho.kpkEthYieldV2,
       morpho.kpkUsdcPrimeV2,
@@ -196,6 +195,22 @@ export default (parameters: Parameters) =>
         targetAddress: vault,
       },
     ]),
+
+    // Morpho Vaults - forceDeallocate on behalf of the avatar, for position_exit's manual Morpho
+    // V2 exit; the bot skips the call when the penalty is above its configured ceiling.
+    ...[
+      morpho.kpkEthYieldV2,
+      morpho.kpkUsdcYieldV2,
+      morpho.kpkUsdcYieldRWA,
+    ].map((vault) => ({
+      ...allow.mainnet.morpho.vault.forceDeallocate(
+        undefined,
+        undefined,
+        undefined,
+        c.avatar
+      ),
+      targetAddress: vault,
+    })),
 
     // Origin ARM - WETH ARM: request a redeem of the avatar's shares and claim the WETH (paid
     // to the request's withdrawer, the avatar). No deposit. Same NAV filing rule as MANAGER.
