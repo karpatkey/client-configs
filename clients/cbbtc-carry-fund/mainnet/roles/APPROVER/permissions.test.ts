@@ -10,8 +10,8 @@ import {
   TODO_OPS,
 } from "@/helpers"
 import { USDC, WBTC, XAUt } from "@/addresses/eth"
-// main_prod, not manager_prod: same `shares`, and manager_prod carries TODO_OPS placeholders
-// that ts-jest would reject until ops fill them. Only `shares` is used by the policy.
+// main_prod: same `shares` as manager_prod, and only `shares` is used by the policy; the band
+// and budget below are test fixtures.
 import { parameters } from "../../instances/main_prod"
 import allowedCalls, { settlementAssets } from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
