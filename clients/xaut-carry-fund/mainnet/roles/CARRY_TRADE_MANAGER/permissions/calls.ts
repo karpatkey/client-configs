@@ -23,7 +23,8 @@ const usdcVaults = [morpho.kpkUsdcYieldV2, morpho.kpkUsdcYieldRWA]
 // for the avatar: XAUt collateral (supply, enable as collateral, withdraw), USDC debt on Aave
 // v3 Core (borrow / repay, in `_actions.ts`) and USDC debt on the Aave v4 Gold Spoke
 // (borrow / repay), the borrowed USDC deposited into and withdrawn from kpk USDC Yield v2 and
-// kpk USDC Yield RWA, CoW swaps (XAUt <-> USDC, USDC <-> USDT) and the Merkl claim.
+// kpk USDC Yield RWA, the CoW XAUt <-> USDC swap and the Merkl claim. No USDC <-> USDT swap
+// (no USDT debt on this role; MANAGER keeps it).
 // Debt is USDC only on both venues (MANAGER also has USDT on the Gold Spoke). Not scoped:
 // the eMode switch (MANAGER sets category 43), USDC supply on Aave, the Gold Spoke user refresh
 // calls (the Spoke refreshes both inside borrow, withdraw and setUsingAsCollateral; MANAGER keeps

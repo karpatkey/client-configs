@@ -266,12 +266,15 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
-    it("swaps XAUt and USDC both ways, USDC and USDT both ways", async () => {
+  describe("CowSwap: XAUt <-> USDC only", () => {
+    it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
-      await expect(cowOrder(USDC, USDT)).toBeAllowed()
-      await expect(cowOrder(USDT, USDC)).toBeAllowed()
+    })
+
+    it("does not swap USDC <-> USDT (no USDT debt on the CTM; MANAGER keeps it)", async () => {
+      await expect(cowOrder(USDC, USDT)).toBeForbidden()
+      await expect(cowOrder(USDT, USDC)).toBeForbidden()
     })
 
     it("does not swap XAUt against USDT, nor anything involving USDG", async () => {
@@ -282,8 +285,8 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
 
     it("does not swap to a receiver other than the avatar", async () => {
-      await expect(cowOrder(USDC, USDT, "sell", stranger)).toBeForbidden()
       await expect(cowOrder(XAUt, USDC, "sell", stranger)).toBeForbidden()
+      await expect(cowOrder(USDC, XAUt, "sell", stranger)).toBeForbidden()
     })
   })
 
