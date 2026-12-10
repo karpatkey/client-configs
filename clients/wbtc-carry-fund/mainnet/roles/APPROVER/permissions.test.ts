@@ -9,9 +9,9 @@ import {
   SettlementGuard,
   TODO_OPS,
 } from "@/helpers"
-import { XAUt } from "@/addresses/eth"
-// main_prod, not manager_prod: same `shares`, and manager_prod carries TODO_OPS placeholders
-// that ts-jest would reject until ops fill them. Only `shares` is used by the policy.
+import { cbBTC, XAUt } from "@/addresses/eth"
+// main_prod: same `shares` as manager_prod, and only `shares` is used by the policy; the band
+// and budget below are test fixtures.
 import { parameters } from "../../instances/main_prod"
 import allowedCalls, { settlementAssets } from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
@@ -96,8 +96,9 @@ describe("wbtc-carry-fund APPROVER - OIV settlement guard", () => {
       )
   })
 
-  it("forbids an asset outside the pin", async () => {
+  it("forbids an asset outside the pin, cbBTC included", async () => {
     await expect(settle(XAUt, min)).toBeForbidden()
+    await expect(settle(cbBTC, min)).toBeForbidden()
   })
 
   it("forbids any call when the call budget is empty", async () => {
