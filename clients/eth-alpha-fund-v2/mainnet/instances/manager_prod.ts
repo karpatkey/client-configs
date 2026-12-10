@@ -18,20 +18,22 @@ export const parameters: Parameters = {
   avatar: "0x910c9323aF58E22a454d3D6367f0e7191ca2cf0e", // Manager Safe
   shares: "0xFf7a67F9423f8Ef0E0fafd78f987dFe8D7AA30F7", // kETH shares (KPK ETH Alpha Fund)
   // Inclusive price bands, price per share in the asset with 8 decimals (getLastSettledPrice
-  // units). Re-centred with a PUR once the price is within 1% of an edge.
+  // units), -2% / +4% around the launch price. Re-centred (PUR + Manager Safe tx) once the price
+  // is within 1% of an edge.
   settlementGuards: [
-    // WETH: the fund launches at 1 WETH per share, band 0.95 to 1.05
+    // WETH: the fund launches at 1 WETH per share, band 0.98 to 1.04
     {
       asset: WETH,
-      sharesPriceMin: "95000000",
-      sharesPriceMax: "105000000",
+      sharesPriceMin: "98000000",
+      sharesPriceMax: "104000000",
       callAllowance,
     },
-    // wstETH: 1 / stEthPerToken() = 0.79900696 wstETH per share (10 Dec 2026), band +/-5%
+    // wstETH: 1 / stEthPerToken() = 0.79900696 wstETH per share (10 Dec 2026), band -2% / +4%
+    // (floored). Drifts at the fund yield minus the stETH staking rate.
     {
       asset: wstETH,
-      sharesPriceMin: "75905661",
-      sharesPriceMax: "83895731",
+      sharesPriceMin: "78302682",
+      sharesPriceMax: "83096723",
       callAllowance,
     },
   ],
