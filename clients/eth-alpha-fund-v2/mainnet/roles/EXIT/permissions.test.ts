@@ -187,7 +187,7 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
     })
   })
 
-  describe("Morpho vaults: withdraw / redeem to the avatar only", () => {
+  describe("Morpho vaults: withdraw / redeem to the avatar only, no forceDeallocate", () => {
     for (const address of [
       morpho.kpkEthYieldV2,
       morpho.kpkUsdcYieldV2,
@@ -205,13 +205,10 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
         ).toBeForbidden()
       })
 
-      it(`force deallocates ${address} for the avatar only`, async () => {
+      it(`does not force deallocate ${address} (penalty charged to the avatar)`, async () => {
         await expect(
           vault(address).forceDeallocate(stranger, "0x", 1n, avatar.address)
-        ).toBeAllowed()
-        await expect(
-          vault(address).forceDeallocate(stranger, "0x", 1n, stranger)
-        ).toBeForbidden(Status.ParameterNotAllowed)
+        ).toBeForbidden(Status.FunctionNotAllowed)
       })
 
       it(`never deposits into ${address}`, async () => {
@@ -221,12 +218,9 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
   })
 
   describe("Morpho vaults: other vaults", () => {
-    it("does not withdraw from or force deallocate another vault", async () => {
+    it("does not withdraw from another vault", async () => {
       await expect(
         vault(stranger).withdraw(1n, avatar.address, avatar.address)
-      ).toBeForbidden(Status.TargetAddressNotAllowed)
-      await expect(
-        vault(stranger).forceDeallocate(stranger, "0x", 1n, avatar.address)
       ).toBeForbidden(Status.TargetAddressNotAllowed)
     })
   })

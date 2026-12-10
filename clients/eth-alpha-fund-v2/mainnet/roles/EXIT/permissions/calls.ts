@@ -97,7 +97,8 @@ export default (parameters: Parameters) =>
       targetAddress: etherfiWithdrawalAssistant,
     },
 
-    // Morpho Vaults - withdraw / redeem / force deallocate to the avatar
+    // Morpho Vaults - withdraw / redeem to the avatar. No forceDeallocate: its penalty is
+    // charged to the avatar's shares, so it stays with MANAGER.
     ...[
       morpho.kpkEthYieldV2,
       morpho.kpkUsdcYieldV2,
@@ -109,15 +110,6 @@ export default (parameters: Parameters) =>
       },
       {
         ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
-        targetAddress: vault,
-      },
-      {
-        ...allow.mainnet.morpho.vault.forceDeallocate(
-          undefined,
-          undefined,
-          undefined,
-          c.avatar
-        ),
         targetAddress: vault,
       },
     ]),
