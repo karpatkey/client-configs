@@ -186,21 +186,6 @@ export default (parameters: Parameters) =>
       0
     ),
 
-    // Morpho Vault - kpk USDC Yield RWA: second USDC sink for strategy 1 (not in defi-kit)
-    allowErc20Approve([USDC], [morpho.kpkUsdcYieldRWA]),
-    {
-      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-    {
-      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-    {
-      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-
     // Morpho Vaults - force deallocate (pull liquidity out of the underlying markets before a
     // withdrawal), onBehalf pinned to the avatar
     ...[

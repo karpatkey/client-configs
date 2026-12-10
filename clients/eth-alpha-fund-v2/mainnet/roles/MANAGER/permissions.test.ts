@@ -502,7 +502,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Morpho vault kpk USDC Yield RWA (hand-scoped)", () => {
+  describe("Morpho vault kpk USDC Yield RWA (defi-kit)", () => {
     const rwa = () => vault(morpho.kpkUsdcYieldRWA)
 
     it("approves USDC to the RWA vault, not to a stranger", async () => {

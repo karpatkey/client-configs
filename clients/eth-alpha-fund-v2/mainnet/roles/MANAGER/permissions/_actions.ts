@@ -72,13 +72,14 @@ export default [
     ],
   }),
 
-  // Morpho Vaults - kpk ETH Yield v2 (strategy 5: idle WETH), kpk USDC Prime v2 and kpk USDC
-  // Yield v2 (strategy 1: the USDC sinks for the stablecoin carry)
+  // Morpho Vaults - kpk ETH Yield v2 (strategy 5: idle WETH), kpk USDC Prime v2, kpk USDC
+  // Yield v2 and kpk USDC Yield RWA (strategy 1: the USDC sinks for the stablecoin carry)
   allowAction.morphoVaults.deposit({
     targets: [
       morpho.kpkEthYieldV2,
       morpho.kpkUsdcPrimeV2,
       morpho.kpkUsdcYieldV2,
+      morpho.kpkUsdcYieldRWA,
     ],
   }),
 ]

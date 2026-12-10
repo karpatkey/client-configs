@@ -155,21 +155,6 @@ export default (parameters: Parameters) =>
       targetAddress: compoundV3.cUSDCv3,
     },
 
-    // Morpho Vault - kpk USDC Yield RWA (not in defi-kit)
-    allowErc20Approve([USDC], [morpho.kpkUsdcYieldRWA]),
-    {
-      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-    {
-      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-    {
-      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
-      targetAddress: morpho.kpkUsdcYieldRWA,
-    },
-
     // Morpho Vaults - kpk USDC Yield v2 / kpk USDC Yield RWA - Force deallocate (unlock
     // liquidity across the vault's underlying markets before a withdrawal), onBehalf pinned to
     // the avatar. Not on Prime v2, as in wbtc-carry-fund.

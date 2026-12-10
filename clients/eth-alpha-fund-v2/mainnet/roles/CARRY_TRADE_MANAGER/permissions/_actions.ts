@@ -31,10 +31,14 @@ export default [
     ],
   }),
 
-  // Morpho Vaults - kpk USDC Prime v2 and kpk USDC Yield v2: deposit, withdraw and redeem with
-  // receiver and owner fixed to the avatar, plus the USDC approval
+  // Morpho Vaults - kpk USDC Prime v2, kpk USDC Yield v2 and kpk USDC Yield RWA: deposit,
+  // withdraw and redeem with receiver and owner fixed to the avatar, plus the USDC approval
   allowAction.morphoVaults.deposit({
-    targets: [morpho.kpkUsdcPrimeV2, morpho.kpkUsdcYieldV2],
+    targets: [
+      morpho.kpkUsdcPrimeV2,
+      morpho.kpkUsdcYieldV2,
+      morpho.kpkUsdcYieldRWA,
+    ],
   }),
 
   // Spark (venue_kind: spark) - Borrow/repay DAI, USDC and USDS for the avatar (onBehalfOf
