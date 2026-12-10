@@ -28,6 +28,7 @@ import { Parameters } from "../../../parameters"
 const armWeth = contracts.mainnet.origin.armWeth
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
+const curveUsdgUsdcPool = contracts.mainnet.curve.usdgUsdcPool
 
 // ---------------------------------------------------------------------------------------
 // Strategy 1 (core): hold wstETH / weETH, borrow USDC (or USDG), deposit into kpk USDC Yield.
@@ -141,6 +142,18 @@ export default (parameters: Parameters) =>
     allow.mainnet.aaveV4.bluechipSpoke.updateUserDynamicConfig(c.avatar),
     allow.mainnet.aaveV4.bluechipSpoke.updateUserRiskPremium(c.avatar),
 
+    // Compound v3 - Institutional Market (ciUSDCv3): wstETH collateral, USDC debt (weETH is
+    // not listed there). Same shape as cUSDCv3 below.
+    allowErc20Approve([wstETH, USDC], [compoundV3.ciUSDCv3]),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(c.or(wstETH, USDC)),
+      targetAddress: compoundV3.ciUSDCv3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, USDC)),
+      targetAddress: compoundV3.ciUSDCv3,
+    },
+
     // Compound v3 - USDC Market (cUSDCv3): wstETH / weETH collateral, USDC debt (the
     // no-incentive best venue for strategy 1). supply / withdraw(asset, amount) always act for
     // msg.sender, the avatar: supply LST adds collateral and supply USDC repays; withdraw LST
@@ -155,6 +168,20 @@ export default (parameters: Parameters) =>
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, USDC)),
       targetAddress: compoundV3.cUSDCv3,
     },
+
+    // Curve - USDG/USDC StableSwap-NG pool (coins(0) USDG, coins(1) USDC): swap both ways, for
+    // a same-transaction repay of a USDG debt. The 4-argument `exchange` pays msg.sender (the
+    // avatar); the 5-argument variant with a receiver stays closed. Roles cannot bound
+    // `min_dy`, the caller sets it.
+    allowErc20Approve([USDC, USDG], [curveUsdgUsdcPool]),
+    allow.mainnet.curve.usdgUsdcPool["exchange(int128,int128,uint256,uint256)"](
+      0,
+      1
+    ),
+    allow.mainnet.curve.usdgUsdcPool["exchange(int128,int128,uint256,uint256)"](
+      1,
+      0
+    ),
 
     // Morpho Vault - kpk USDC Yield RWA: second USDC sink for strategy 1 (not in defi-kit)
     allowErc20Approve([USDC], [morpho.kpkUsdcYieldRWA]),

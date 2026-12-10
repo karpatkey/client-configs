@@ -13,11 +13,15 @@ import {
 } from "@/addresses/eth"
 
 export default [
-  // Aave v3 Core - supply WETH and the LSTs (v1's main venue). No borrowing here: WETH
-  // borrow = LST looping, kept out of the core.
+  // Aave v3 Core - supply WETH and the LSTs (v1's main venue). No WETH borrowing: that is
+  // LST looping, kept out of the core.
   allowAction.aave_v3.deposit({ market: "Core", targets: ["WETH"] }),
   allowAction.aave_v3.deposit({ market: "Core", targets: ["wstETH"] }),
   allowAction.aave_v3.deposit({ market: "Core", targets: ["weETH"] }),
+
+  // Aave v3 Core - borrow / repay USDC for the avatar against the LSTs (strategy 1 on Aave v3,
+  // the CARRY_TRADE_MANAGER sub-role's `venue_kind: aave_v3` debt leg)
+  allowAction.aave_v3.borrow({ market: "Core", targets: ["USDC"] }),
 
   // Spark - supply WETH and the LSTs (as in v1), no borrowing
   allowAction.spark.deposit({ targets: ["WETH"] }),
@@ -36,9 +40,13 @@ export default [
     buy: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG],
   }),
 
-  // Morpho Vaults - kpk ETH Yield v2 (strategy 5: idle WETH) and kpk USDC Yield v2
-  // (strategy 1: the USDC sink for the stablecoin carry)
+  // Morpho Vaults - kpk ETH Yield v2 (strategy 5: idle WETH), kpk USDC Prime v2 and kpk USDC
+  // Yield v2 (strategy 1: the USDC sinks for the stablecoin carry)
   allowAction.morphoVaults.deposit({
-    targets: [morpho.kpkEthYieldV2, morpho.kpkUsdcYieldV2],
+    targets: [
+      morpho.kpkEthYieldV2,
+      morpho.kpkUsdcPrimeV2,
+      morpho.kpkUsdcYieldV2,
+    ],
   }),
 ]
