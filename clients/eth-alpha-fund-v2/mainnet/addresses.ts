@@ -29,3 +29,10 @@ export const aaveV4BluechipReserve = {
 // v1's adapter.
 export const etherfiWithdrawalAssistant =
   "0xD2EA372e6c1bA08cE3d20F4Ce69d68f13E1F92c4"
+
+// Safe's own SafeMigration library for the upgrade to Safe 1.5.0 (verified, delegatecall-only,
+// immutable targets set in its constructor): singleton 0xFf51A5898e281Db6DfC7855790607438dF2ca44b
+// (Safe 1.5.0, non-L2), L2 singleton 0xEdd160fEBBD92E350D4D398fb636302fccd67C7e, fallback handler
+// 0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4. The Portfolio Safe runs the non-L2 1.4.1 singleton
+// 0x41675C099F32341bf84BFc5382aF534df5c7461a (read 10 Dec 2026), hence the non-L2 path.
+export const safeMigration150 = "0x6439e7ABD8Bb915A5263094784C5CF561c4172AC"

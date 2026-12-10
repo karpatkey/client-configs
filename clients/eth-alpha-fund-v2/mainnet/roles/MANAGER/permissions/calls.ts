@@ -24,6 +24,7 @@ import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
   etherfiWithdrawalAssistant,
+  safeMigration150,
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
 
@@ -307,4 +308,15 @@ export default (parameters: Parameters) =>
         ]
       )
     ),
+
+    // Safe upgrade 1.4.1 -> 1.5.0 of the Portfolio Safe (avatar), through the Roles modifier.
+    // Only `migrateWithFallbackHandler()` on Safe's own SafeMigration library, by delegatecall
+    // (the library refuses a plain call). It has no arguments: the new singleton and fallback
+    // handler are immutables of that deployment, so the role cannot point the Safe anywhere
+    // else. Not reachable: migrateSingleton, the L2 variants, any other migration contract.
+    {
+      targetAddress: safeMigration150,
+      selector: "0xed007fc6", // migrateWithFallbackHandler()
+      delegatecall: true,
+    },
   ] satisfies PermissionList

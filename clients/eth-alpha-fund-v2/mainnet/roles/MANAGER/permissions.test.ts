@@ -6,7 +6,7 @@ import {
   ZeroAddress,
   ZeroHash,
 } from "ethers"
-import { applyPermissions } from "@/test/helpers"
+import { applyPermissions, execThroughRole } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { Status } from "@/test/types"
@@ -33,6 +33,7 @@ import {
   aaveV4BluechipReserve as bluechip,
   aaveV4MainReserve as main,
   etherfiWithdrawalAssistant,
+  safeMigration150,
 } from "../../addresses"
 import { parameters } from "../../instances/main_prod"
 import allowedCalls from "./permissions/calls"
@@ -1100,6 +1101,54 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       await expect(lite().sellGemNoFee(avatar.address, 1n)).toBeForbidden(
         Status.FunctionNotAllowed
       )
+    })
+  })
+  // Last: an allowed migration may run on the test avatar
+  describe("Safe 1.5.0 upgrade through SafeMigration", () => {
+    const migrateWithFallbackHandler = "0xed007fc6"
+    const migrateSingleton = "0xf6682ab0"
+    const migrateL2WithFallbackHandler = "0x68cb3d94"
+    const migrateL2Singleton = "0x07f464a4"
+
+    it("does not call the migration library without delegatecall", async () => {
+      await expect(
+        execThroughRole({
+          to: safeMigration150,
+          data: migrateWithFallbackHandler,
+        })
+      ).toBeForbidden(Status.DelegateCallNotAllowed)
+    })
+
+    it("does not use the other migration functions", async () => {
+      for (const data of [
+        migrateSingleton,
+        migrateL2WithFallbackHandler,
+        migrateL2Singleton,
+      ] as const) {
+        await expect(
+          execThroughRole({ to: safeMigration150, data, operation: 1 })
+        ).toBeForbidden(Status.FunctionNotAllowed)
+      }
+    })
+
+    it("does not delegatecall another migration contract", async () => {
+      await expect(
+        execThroughRole({
+          to: stranger,
+          data: migrateWithFallbackHandler,
+          operation: 1,
+        })
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+
+    it("delegatecalls migrateWithFallbackHandler() on SafeMigration 1.5.0", async () => {
+      await expect(
+        execThroughRole({
+          to: safeMigration150,
+          data: migrateWithFallbackHandler,
+          operation: 1,
+        })
+      ).toBeAllowed()
     })
   })
 })
