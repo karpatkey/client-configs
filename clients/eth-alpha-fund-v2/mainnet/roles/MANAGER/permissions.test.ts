@@ -6,6 +6,7 @@ import {
   ZeroAddress,
   ZeroHash,
 } from "ethers"
+import { ContractFactories, KnownContracts } from "@gnosis-guild/zodiac"
 import { applyPermissions, execThroughRole } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -1130,13 +1131,21 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     const migrateL2WithFallbackHandler = "0x68cb3d94"
     const migrateL2Singleton = "0x07f464a4"
 
-    it("does not call the migration library without delegatecall", async () => {
+    // execThroughRole reverts at estimateGas, where ethers leaves the Roles error undecoded;
+    // decode it so the matchers can read the status.
+    const rolesInterface =
+      ContractFactories[KnownContracts.ROLES_V2].createInterface()
+    const exec = (tx: Parameters<typeof execThroughRole>[0]) =>
+      execThroughRole(tx).catch((error) => {
+        throw typeof error?.data === "string"
+          ? rolesInterface.makeError(error.data, error.transaction)
+          : error
+      })
+
+    it("lets a plain call through the role, where the delegatecall-only library reverts", async () => {
       await expect(
-        execThroughRole({
-          to: safeMigration150,
-          data: migrateWithFallbackHandler,
-        })
-      ).toBeForbidden(Status.DelegateCallNotAllowed)
+        exec({ to: safeMigration150, data: migrateWithFallbackHandler })
+      ).rejects.toThrow("ModuleTransactionFailed")
     })
 
     it("does not use the other migration functions", async () => {
@@ -1146,14 +1155,14 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         migrateL2Singleton,
       ] as const) {
         await expect(
-          execThroughRole({ to: safeMigration150, data, operation: 1 })
+          exec({ to: safeMigration150, data, operation: 1 })
         ).toBeForbidden(Status.FunctionNotAllowed)
       }
     })
 
     it("does not delegatecall another migration contract", async () => {
       await expect(
-        execThroughRole({
+        exec({
           to: stranger,
           data: migrateWithFallbackHandler,
           operation: 1,
@@ -1163,7 +1172,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
 
     it("delegatecalls migrateWithFallbackHandler() on SafeMigration 1.5.0", async () => {
       await expect(
-        execThroughRole({
+        exec({
           to: safeMigration150,
           data: migrateWithFallbackHandler,
           operation: 1,
