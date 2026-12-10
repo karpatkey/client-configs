@@ -1,6 +1,15 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { compoundV3, morpho, USDC, USDG, weETH, wstETH } from "@/addresses/eth"
+import {
+  compoundV3,
+  DAI,
+  morpho,
+  USDC,
+  USDG,
+  USDS,
+  weETH,
+  wstETH,
+} from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -13,13 +22,18 @@ import { Parameters } from "../../../parameters"
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
 const curveUsdgUsdcPool = contracts.mainnet.curve.usdgUsdcPool
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
+const litePsmUsdc = contracts.mainnet.spark.litePsmUsdcA
 const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+const poolPrimeV3 = contracts.mainnet.aaveV3.poolPrimeV3
+const sparkPool = contracts.mainnet.spark.poolV3
+const usdsPsmWrapper = contracts.mainnet.spark.UsdsPsmWrapper
 
 // The kpk-agents carry-trade manager for this fund, on its own signer: wstETH / weETH collateral,
-// USDC or USDG debt, the borrowed stablecoin deployed into the KPK USDC vaults. Venues: Aave v4
-// Main and Bluechip Spokes, Aave v3 Core (`venue_kind: aave_v3`), Compound v3 cUSDCv3 and
-// ciUSDCv3. Only the calls the manager signs: collateral can only be turned on, no stablecoin
-// supply on Aave, no other reserve, nothing on behalf of or to a third party.
+// stablecoin debt, the borrowed stablecoin turned into USDC and deployed into the KPK USDC vaults.
+// Venues: Aave v4 Main and Bluechip Spokes, Aave v3 Core and Prime, Spark, Compound v3 cUSDCv3
+// and ciUSDCv3, three Morpho Blue markets (_actions.ts). Only the calls the manager signs:
+// collateral can only be turned on, no stablecoin supply on Aave or Spark, no other reserve or
+// market, nothing on behalf of or to a third party.
 // Every call passes through Exec Roles MANAGER, which must allow it too.
 
 const mainCollateral = c.or(main.wstethCore, main.weethCore)
@@ -51,6 +65,16 @@ export default (parameters: Parameters) =>
       undefined,
       c.avatar
     ),
+
+    // Aave v3 Prime Market (venue_kind: aave_v3) - wstETH collateral (weETH is not listed):
+    // same shape as Core. USDC borrow / repay is in _actions.ts.
+    allowErc20Approve([wstETH], [poolPrimeV3]),
+    allow.mainnet.aaveV3.poolPrimeV3.setUserUseReserveAsCollateral(
+      wstETH,
+      true
+    ),
+    allow.mainnet.aaveV3.poolPrimeV3.supply(wstETH, undefined, c.avatar),
+    allow.mainnet.aaveV3.poolPrimeV3.withdraw(wstETH, undefined, c.avatar),
 
     // Aave v4 Bluechip Spoke - The Spoke pulls the asset on supply (wstETH) and on repay (USDC,
     // USDG), hence the approvals. No weETH reserve on this Spoke.
@@ -173,4 +197,33 @@ export default (parameters: Parameters) =>
       ),
       targetAddress: vault,
     })),
+
+    // Sky - LitePSM DAI <-> USDC (tin / tout 0): sellGem pulls USDC and pays DAI, buyGem pulls
+    // DAI and pays USDC; `usr` (the receiver) pinned to the avatar. Turns borrowed DAI into USDC
+    // and back for the repay. The *NoFee variants stay closed (whitelisted callers only).
+    allowErc20Approve([DAI, USDC], [litePsmUsdc]),
+    allow.mainnet.spark.litePsmUsdcA.buyGem(c.avatar),
+    allow.mainnet.spark.litePsmUsdcA.sellGem(c.avatar),
+
+    // Sky - UsdsPsmWrapper USDS <-> USDC (over the same LitePSM): sellGem pulls USDC and pays
+    // USDS, buyGem pulls USDS and pays USDC; `usr` pinned to the avatar.
+    allowErc20Approve([USDC, USDS], [usdsPsmWrapper]),
+    allow.mainnet.spark.UsdsPsmWrapper.buyGem(c.avatar),
+    allow.mainnet.spark.UsdsPsmWrapper.sellGem(c.avatar),
+
+    // Spark (venue_kind: spark) - wstETH / weETH collateral: supply for the avatar, enable as
+    // collateral (only ever `true`), withdraw to the avatar, with the approval. Hand-scoped
+    // rather than defi-kit's spark.deposit, which would also let the role disable the
+    // collateral. Borrow / repay DAI, USDC and USDS is in _actions.ts.
+    allowErc20Approve([wstETH, weETH], [sparkPool]),
+    allow.mainnet.spark.poolV3.setUserUseReserveAsCollateral(
+      c.or(wstETH, weETH),
+      true
+    ),
+    allow.mainnet.spark.poolV3.supply(c.or(wstETH, weETH), undefined, c.avatar),
+    allow.mainnet.spark.poolV3.withdraw(
+      c.or(wstETH, weETH),
+      undefined,
+      c.avatar
+    ),
   ] satisfies PermissionList

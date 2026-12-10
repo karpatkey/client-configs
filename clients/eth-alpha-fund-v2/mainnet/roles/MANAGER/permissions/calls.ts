@@ -3,10 +3,12 @@ import { allow } from "zodiac-roles-sdk/kit"
 import {
   compoundV3,
   crvUSD,
+  DAI,
   eETH,
   morpho,
   USDC,
   USDG,
+  USDS,
   weETH,
   WETH,
   wstETH,
@@ -230,6 +232,16 @@ export default (parameters: Parameters) =>
     // canRedeem = false) still has 0 and needs this approval before canRedeem is flipped to
     // true. Scoped so either can be set, topped up or reset to 0.
     allowErc20Approve([WETH, wstETH], [parameters.shares]),
+
+    // Sky - LitePSM DAI <-> USDC and UsdsPsmWrapper USDS <-> USDC (tin / tout 0): turn a
+    // borrowed DAI or USDS into USDC and back for the repay. sellGem pulls USDC, buyGem pulls
+    // DAI / USDS; `usr` (the receiver) pinned to the avatar. The *NoFee variants stay closed.
+    allowErc20Approve([DAI, USDC], [contracts.mainnet.spark.litePsmUsdcA]),
+    allow.mainnet.spark.litePsmUsdcA.buyGem(c.avatar),
+    allow.mainnet.spark.litePsmUsdcA.sellGem(c.avatar),
+    allowErc20Approve([USDC, USDS], [contracts.mainnet.spark.UsdsPsmWrapper]),
+    allow.mainnet.spark.UsdsPsmWrapper.buyGem(c.avatar),
+    allow.mainnet.spark.UsdsPsmWrapper.sellGem(c.avatar),
 
     // YieldBasis - yb-WETH LT (market 10): deposit WETH and withdraw. Receiver pinned to the
     // avatar. emergency_withdraw is the only exit once the market is killed: it pulls crvUSD
