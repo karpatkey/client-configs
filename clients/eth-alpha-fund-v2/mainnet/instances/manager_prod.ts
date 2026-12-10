@@ -8,8 +8,8 @@ export const chainId = 1
 // S1 settlement guard call budget, shared by every settlement asset (one allowance key). Set
 // onchain with setAllowance by the Manager Safe; applying the role does not set it.
 const callAllowance = {
-  balance: 12,
-  maxRefill: 12,
+  balance: 5,
+  maxRefill: 5,
   refill: 1,
   periodSeconds: 600,
 }
