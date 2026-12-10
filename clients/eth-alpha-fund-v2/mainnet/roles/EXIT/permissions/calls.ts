@@ -212,10 +212,8 @@ export default (parameters: Parameters) =>
       targetAddress: vault,
     })),
 
-    // Origin ARM - WETH ARM: request a redeem of the avatar's shares and claim the WETH (paid
-    // to the request's withdrawer, the avatar). No deposit. Same NAV filing rule as MANAGER.
-    allow.mainnet.origin.armWeth.requestRedeem(),
-    allow.mainnet.origin.armWeth.claimRedeem(),
+    // Origin ARM: nothing. A direct redeem request must be filed with the NAV in the same batch,
+    // which only the Manager Safe does, so ARM redeem stays with MANAGER.
 
     // Sky - LitePSM / UsdsPsmWrapper: sellGem turns USDC into DAI / USDS for a Spark repay;
     // `usr` (the receiver) pinned to the avatar. No buyGem, no *NoFee variants.
