@@ -1,6 +1,6 @@
 import { Parameters } from "../parameters"
 
-export const rolesMod = "0x24Fc0B9414Bb8e99a822a45BdE3A398BcfC85A58"
+export const rolesMod = "0x767fb3ADC34882152415dDEb65B1cf7CEf19e8e5"
 export const chainId = 1
 
 export const parameters: Parameters = {

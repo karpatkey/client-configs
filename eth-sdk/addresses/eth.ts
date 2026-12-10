@@ -12,6 +12,7 @@ export const auraBAL = "0x616e8BfA43F920657B3497DBf40D6b1A02D4608d"
 export const BAL = "0xba100000625a3754423978a60c9317c58a424e3D"
 export const BOB = "0xB0B195aEFA3650A6908f15CdaC7D92F8a5791B0B"
 export const cbBTC = "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+export const cirBTC = "0x72DFB2E44f59C5AD2bAFE84314E5b99a7cd5075E" // Circle BTC
 export const cbETH = "0xBe9895146f7AF43049ca1c1AE358B0541Ea49704"
 export const COMP = "0xc00e94Cb662C3520282E6f5717214004A7f26888"
 export const COW = "0xDEf1CA1fb7FBcDC777520aa7f396b4E015F497aB"
@@ -43,6 +44,7 @@ export const FXS = "0x3432B6A60D23Ca0dFCa7761B7ab56459D9C964D0"
 export const GEAR = "0xBa3335588D9403515223F109EdC4eB7269a9Ab5D"
 export const GEN = "0x543Ff227F64Aa17eA132Bf9886cAb5DB55DCAddf"
 export const GYD = "0xe07F9D810a48ab5c3c914BA3cA53AF14E4491e8A"
+export const frxUSD = "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29" // Frax USD
 export const GHO = "0x40D16FC0246aD3160Ccc09B8D0D3A2cD28aE6C2f"
 export const GIV = "0xf6537FE0df7F0Cc0985Cf00792CC98249E73EFa0"
 export const GNO = "0x6810e776880C02933D47DB1b9fc05908e5386b96"
@@ -108,12 +110,14 @@ export const SWPR = "0x6cAcDB97e3fC8136805a9E7c342d866ab77D0957"
 export const SYMM = "0x57dB3FfCa78dBbE0eFa0EC745D55f62aa0Cbd345"
 export const SYRUP = "0x643C4E15d7d62Ad0aBeC4a9BD4b001aA3Ef52d66"
 export const syrupUSDC = "0x80ac24aA929eaF5013f6436cdA2a7ba190f5Cc0b"
+export const syrupUSDG = "0x87b65C4aAFFA76881f9E96F3e7ED945ddFC3Cd7A"
 export const syrupUSDT = "0x356B8d89c1e1239Cbbb9dE4815c39A1474d5BA7D"
 export const UNCX = "0xaDB2437e6F65682B85F814fBc12FeC0508A7B1D0"
 export const UNI = "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984"
 export const USDA = "0x0000206329b97DB379d5E1Bf586BbDB969C63274"
 export const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
 export const USDe = "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3"
+export const USDG = "0xe343167631d89B6Ffc58B88d6b7fB0228795491D" // Global Dollar (Paxos)
 export const USDM = "0x59d9356e565ab3a36dd77763fc0d87feaf85508c"
 export const USDP = "0x1456688345527bE1f37E9e627DA0837D6f08C925"
 export const USDS = "0xdC035D45d973E3EC169d2276DDab16f1e407384F"
@@ -305,6 +309,8 @@ export const kpk = {
 export const kyberswap = {
   metaAggregationRouterV2: "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
   aggregatorExecutorV3: "0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0",
+  // Executor used as callTarget by every MetaAggregationRouterV2.swap route sampled on 2026-11-16 (187/187)
+  executor: "0x8F10B468b06c6FD214B65F87778827F7D113f996",
   feeReceiver: "0x55602F3057be52BFB6F98fFE799CFDec58Af5130",
 } as const
 
@@ -350,6 +356,7 @@ export const morpho = {
   kpkEurcYieldV2: "0xa877D5bb0274dcCbA8556154A30E1Ca4021a275f", // kpk EURC Yield v2
   kpkUsdtPrimeV1: "0xdaD4e51d64c3B65A9d27aD9F3185B09449712065", // kpk USDT Prime v1
   kpkUsdtPrimeV2: "0x870F0BF29A25A40E7CC087cD5C53e70C11F2C8A8", // kpk USDT Prime v2
+  kpkYoEcosystem: "0x355A1c6A3f1946d4DbD7cE932492925AB9F261a7", // kpk YO Ecosystem Vault (VaultV2)
 
   // Oracles
   oracleEthplusUsdc: "0x83Fb5ff55eAA528F0C0f95c3f270b85E5d094756",
@@ -367,7 +374,21 @@ export const morpho = {
   oraclePTUsde25Sep2025Usdt: "0xe6aBD3B78Abbb1cc1Ee76c5c3689Aa9646481Fbb",
   oraclewstUSRUsdc: "0xDa850a72080024e17c1590fbf6ea7a826dB90760",
   oracleWethRsEth: "0x2A2658Fc208Ed00e11D96d3F7470618924466877",
+  oracleXautUsdt: "0xc7d1FE3fBe90e8f755250CA3Ce4d2aE50873d9dc",
+  oraclesyrupUsdtUsdt: "0x34e50151c21c5f3499AcE66c7157aA547892e997",
   adaptativeCurveIrm: "0x870aC11D48B15DB9a138Cf899d20F13F79Ba00BC",
+} as const
+
+export const maple = {
+  syrupUsdcRouter: "0x134cCaaA4F1e4552eC8aEcb9E4A2360dDcF8df76", // SyrupRouter (syrupUSDC)
+  syrupUsdgRouter: "0x191ac16255f49F7C6cB2e3b2502064A805943849", // SyrupRouter (syrupUSDG)
+  syrupUsdtRouter: "0xF007476Bb27430795138C511F18F821e8D1e5Ee2", // SyrupRouter (syrupUSDT)
+} as const
+
+export const yo = {
+  // yoUSD Edge - oracle-priced ERC-4626 with async exit: `redeem` is `requestRedeem`,
+  // `withdraw` always reverts, and YO pushes the USDC to `receiver` when it fulfils
+  usdEdge: "0x5DD8BFa6C5C68D05d25EF6143E05C11E26c4cDB7",
 } as const
 
 export const nexus = {
@@ -419,6 +440,11 @@ export const polygon = {
 
 export const siloV2 = {
   balSilo: "0x92E7E77163FFed918421E3CB6e0A22F2Fe8B37FA",
+} as const
+
+// Symbiotic vaults (ERC-4626 deposit / withdraw / redeem)
+export const symbiotic = {
+  kpkUsdcLiquidLane: "0x8BcD746976885b5832bAD07B4921E3f2dD1D3703", // KPK USDC LiquidLane (RWA Liquidity)
 } as const
 
 export const uniswapV2 = {

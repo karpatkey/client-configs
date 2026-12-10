@@ -25,8 +25,8 @@ export default (parameters: Parameters) =>
       targetAddress: morpho.kpkUsdcYieldRWA,
     },
 
-    // Morpho Vault - kpk USDC Yield v2 / kpk USDC Yield RWA - Force deallocate (unlock liquidity across the
-    // vault's underlying markets before a withdrawal) - onBehalf pinned to the avatar Safe
+    // Morpho Vault - kpk USDC Yield v2 / kpk USDC Yield RWA / YO Ecosystem Vault - Force deallocate (unlock
+    // liquidity across the vault's underlying markets before a withdrawal) - onBehalf pinned to the avatar Safe
     {
       ...allow.mainnet.morpho.vault.forceDeallocate(
         undefined,
@@ -45,4 +45,38 @@ export default (parameters: Parameters) =>
       ),
       targetAddress: morpho.kpkUsdcYieldRWA,
     },
+    {
+      ...allow.mainnet.morpho.vault.forceDeallocate(
+        undefined,
+        undefined,
+        undefined,
+        c.avatar
+      ),
+      targetAddress: morpho.kpkYoEcosystem,
+    },
+
+    // Merkl - Claim USDC incentives accrued by the kpk USDC Yield RWA vault position.
+    // `users` is pinned to the avatar Safe so the role can never claim to a third party;
+    // `tokens`/`amounts`/`proofs` stay open because the merkle proof binds them. One `c.or`
+    // branch per array length: arity == number of reward tokens settled in a single claim.
+    allow.mainnet.merkl.angleDistributor.claim(
+      c.or(
+        [parameters.avatar],
+        [parameters.avatar, parameters.avatar],
+        [parameters.avatar, parameters.avatar, parameters.avatar],
+        [
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+        ],
+        [
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+          parameters.avatar,
+        ]
+      )
+    ),
   ] satisfies PermissionList
