@@ -62,9 +62,9 @@ export default (parameters: Parameters) =>
     // withdraw through the v2 onchain-accounting assistant (delegatecall, addresses.ts) so each
     // Withdraw Request NFT is filed with the adapter this fund's NAV reads. Direct
     // LiquidityPool.requestWithdraw / NFT claimWithdraw are not scoped: an unfiled request drops
-    // out of NAV until claimed. Same block as eth-alpha-fund, plus the WETH route.
+    // out of NAV until claimed. No eETH approval to the LiquidityPool: the assistant approves it
+    // inside its own delegatecall.
     allow.mainnet.etherfi.liquidityPool["deposit()"]({ send: true }),
-    allowErc20Approve([eETH], [contracts.mainnet.etherfi.liquidityPool]),
     {
       ...allow.mainnet.etherfi.assistant.requestWithdraw(undefined, {
         delegatecall: true,

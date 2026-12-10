@@ -155,15 +155,15 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden(Status.FunctionNotAllowed)
     })
 
-    it("approves eETH to the LiquidityPool and weETH, not to a stranger", async () => {
+    it("approves eETH to weETH only, not to the LiquidityPool or a stranger", async () => {
+      await expect(
+        erc20().attach(eETH).approve(contracts.mainnet.etherfi.weEth, 1n)
+      ).toBeAllowed()
       await expect(
         erc20()
           .attach(eETH)
           .approve(contracts.mainnet.etherfi.liquidityPool, 1n)
-      ).toBeAllowed()
-      await expect(
-        erc20().attach(eETH).approve(contracts.mainnet.etherfi.weEth, 1n)
-      ).toBeAllowed()
+      ).toBeForbidden()
       await expect(erc20().attach(eETH).approve(stranger, 1n)).toBeForbidden()
     })
 
