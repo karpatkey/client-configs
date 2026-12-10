@@ -22,6 +22,16 @@ export const aaveV4BluechipReserve = {
   usdgCore: 11, // USDG, Core Hub - borrowable
 } as const
 
+// Settlement price band per asset for APPROVER's processRequests: price per share in the asset,
+// 8 decimals (1e8 = 1 asset per share), both bounds exclusive. The Manager Safe re-sets the band
+// when NAV drifts out of it.
+// WETH: the fund launches at 1 WETH per share, band 0.95 to 1.05.
+// wstETH: 1 / stEthPerToken() = 0.79900696 wstETH per share (read 10 Dec 2026), band +/-5%.
+export const sharesPriceBand = {
+  weth: { min: 95_000_000n, max: 105_000_000n },
+  wsteth: { min: 75_905_661n, max: 83_895_731n },
+} as const
+
 // ether.fi withdrawal-queue assistant (KPK onchain accounting, delegatecall-only, not a proxy).
 // Same verified source as eth-sdk `etherfi.assistant` (0xd45cB5B6791156f657D682b3c70689980f4fe8D5),
 // but its ADAPTER() is the ADR 0030 adapter 0xd074FAf8D8f2909BE3E6D51c219916065c5d870A that this
