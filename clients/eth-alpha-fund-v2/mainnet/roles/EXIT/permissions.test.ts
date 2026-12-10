@@ -14,6 +14,7 @@ import {
   stETH,
   USDC,
   USDG,
+  USDS,
   USDT,
   weETH,
   WETH,
@@ -301,29 +302,50 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
     })
   })
 
-  describe("CowSwap (defi-kit): unwind only", () => {
+  describe("CowSwap (defi-kit): LSTs to WETH, stablecoins among themselves", () => {
     it("approves the LSTs and stablecoins to the vault relayer, not WETH", async () => {
-      await expect(
-        erc20().attach(wstETH).approve(cowSwap.gpv2VaultRelayer, 1n)
-      ).toBeAllowed()
+      for (const token of [wstETH, DAI, USDS]) {
+        await expect(
+          erc20().attach(token).approve(cowSwap.gpv2VaultRelayer, 1n)
+        ).toBeAllowed()
+      }
       await expect(
         erc20().attach(WETH).approve(cowSwap.gpv2VaultRelayer, 1n)
       ).toBeForbidden()
     })
 
-    it("sells LSTs for WETH and swaps USDC <-> USDG", async () => {
-      await expect(cowOrder(wstETH, WETH)).toBeAllowed()
-      await expect(cowOrder(stETH, WETH)).toBeAllowed()
-      await expect(cowOrder(weETH, USDC)).toBeAllowed()
-      await expect(cowOrder(USDC, USDG)).toBeAllowed()
-      await expect(cowOrder(USDG, USDC)).toBeAllowed()
+    it("sells LSTs and YB for WETH", async () => {
+      for (const token of [stETH, wstETH, weETH, YB]) {
+        await expect(cowOrder(token, WETH)).toBeAllowed()
+      }
     })
 
-    it("does not buy LSTs, sell WETH, trade other tokens or pay a stranger", async () => {
+    it("swaps stablecoins among themselves", async () => {
+      await expect(cowOrder(USDC, USDG)).toBeAllowed()
+      await expect(cowOrder(USDG, USDC)).toBeAllowed()
+      await expect(cowOrder(USDC, DAI)).toBeAllowed()
+      await expect(cowOrder(USDC, USDS)).toBeAllowed()
+      await expect(cowOrder(USDS, DAI)).toBeAllowed()
+      await expect(cowOrder(USDC, crvUSD)).toBeAllowed()
+      await expect(cowOrder(crvUSD, USDC)).toBeAllowed()
+    })
+
+    it("does not sell LSTs or YB for stablecoins", async () => {
+      await expect(cowOrder(weETH, USDC)).toBeForbidden()
+      await expect(cowOrder(wstETH, USDG)).toBeForbidden()
+      await expect(cowOrder(stETH, DAI)).toBeForbidden()
+      await expect(cowOrder(YB, crvUSD)).toBeForbidden()
+    })
+
+    it("does not buy LSTs, sell WETH, swap stablecoins for WETH or pay a stranger", async () => {
       await expect(cowOrder(USDC, wstETH)).toBeForbidden()
+      await expect(cowOrder(wstETH, stETH)).toBeForbidden()
       await expect(cowOrder(WETH, USDC)).toBeForbidden()
       await expect(cowOrder(DAI, WETH)).toBeForbidden()
+      await expect(cowOrder(crvUSD, WETH)).toBeForbidden()
+      await expect(cowOrder(USDC, USDT)).toBeForbidden()
       await expect(cowOrder(wstETH, WETH, stranger)).toBeForbidden()
+      await expect(cowOrder(USDC, DAI, stranger)).toBeForbidden()
     })
   })
 

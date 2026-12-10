@@ -1,11 +1,13 @@
 import { allow as allowAction } from "defi-kit/eth"
 import {
   crvUSD,
+  DAI,
   MORPHO,
   morpho,
   stETH,
   USDC,
   USDG,
+  USDS,
   weETH,
   WETH,
   wstETH,
@@ -47,6 +49,13 @@ export default [
   allowAction.cowswap.swap({
     sell: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG, MORPHO, YB],
     buy: [WETH, stETH, wstETH, weETH, crvUSD, USDC, USDG],
+  }),
+
+  // CowSwap - stablecoins among themselves, DAI and USDS included (Spark debt): the parent
+  // permission for EXIT's stablecoin swaps. DAI / USDS do not trade against the ETH side.
+  allowAction.cowswap.swap({
+    sell: [crvUSD, DAI, USDC, USDG, USDS],
+    buy: [crvUSD, DAI, USDC, USDG, USDS],
   }),
 
   // Morpho Blue - the wstETH/USDC and weETH/USDC 86% markets, pinned by id (strategy 1 on

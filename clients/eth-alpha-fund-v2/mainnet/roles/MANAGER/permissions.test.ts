@@ -604,8 +604,21 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         erc20().attach(MORPHO).approve(cowSwap.gpv2VaultRelayer, 1n)
       ).toBeAllowed()
       await expect(
-        erc20().attach(DAI).approve(cowSwap.gpv2VaultRelayer, 1n)
+        erc20().attach(USDS).approve(cowSwap.gpv2VaultRelayer, 1n)
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(USDT).approve(cowSwap.gpv2VaultRelayer, 1n)
       ).toBeForbidden()
+    })
+
+    it("swaps DAI and USDS with the other stablecoins only", async () => {
+      await expect(cowOrder(DAI, USDC)).toBeAllowed()
+      await expect(cowOrder(USDC, USDS)).toBeAllowed()
+      await expect(cowOrder(USDS, DAI)).toBeAllowed()
+      await expect(cowOrder(crvUSD, DAI)).toBeAllowed()
+      await expect(cowOrder(DAI, wstETH)).toBeForbidden()
+      await expect(cowOrder(USDS, WETH)).toBeForbidden()
+      await expect(cowOrder(DAI, USDC, stranger)).toBeForbidden()
     })
 
     it("rotates WETH <-> LSTs, USDC <-> USDG and sells MORPHO", async () => {
