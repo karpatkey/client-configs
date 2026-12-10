@@ -8,17 +8,17 @@ export const chainId = 1
 // S1 settlement guard call budget, shared by every settlement asset (one allowance key). Set
 // onchain with setAllowance by the Manager Safe; applying the role does not set it.
 const callAllowance = {
-  balance: 2,
-  maxRefill: 2,
-  refill: 2,
-  periodSeconds: 86_400,
+  balance: 12,
+  maxRefill: 12,
+  refill: 1,
+  periodSeconds: 600,
 }
 
 export const parameters: Parameters = {
   avatar: "0x910c9323aF58E22a454d3D6367f0e7191ca2cf0e", // Manager Safe
   shares: "0xFf7a67F9423f8Ef0E0fafd78f987dFe8D7AA30F7", // kETH shares (KPK ETH Alpha Fund)
   // Inclusive price bands, price per share in the asset with 8 decimals (getLastSettledPrice
-  // units). The Manager Safe re-sets a band when NAV drifts out of it.
+  // units). Re-centred with a PUR once the price is within 1% of an edge.
   settlementGuards: [
     // WETH: the fund launches at 1 WETH per share, band 0.95 to 1.05
     {
