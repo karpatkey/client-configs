@@ -3,10 +3,13 @@ import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { Status } from "@/test/types"
-import { cowSwap, USD3, USDC, USDT, XAUt } from "@/addresses/eth"
+import { cowSwap, USDC, USDT, XAUt } from "@/addresses/eth"
 import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
+
+// 3Jane USD3: a Merkl reward token this role deliberately does not sell
+const USD3 = "0x056B269Eb1f75477a8666ae8C7fE01b64dD55eCc"
 
 // An address that is neither the avatar nor a scoped spender
 const stranger = "0x000000000000000000000000000000000000dEaD"
@@ -59,15 +62,10 @@ describe("xaut-carry-fund mainnet HARVESTER", () => {
   })
 
   describe("CowSwap reward tokens -> XAUt", () => {
-    it("approves USDC and USD3 to the GPv2 vault relayer, not to a stranger", async () => {
+    it("approves USDC to the GPv2 vault relayer, not to a stranger", async () => {
       await expect(
         erc20()
           .attach(USDC)
-          .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
-      ).toBeAllowed()
-      await expect(
-        erc20()
-          .attach(USD3)
           .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
       ).toBeAllowed()
       await expect(
@@ -78,14 +76,18 @@ describe("xaut-carry-fund mainnet HARVESTER", () => {
     it("does not approve a token that is not a reward token", async () => {
       await expect(
         erc20()
+          .attach(USD3)
+          .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
+      ).toBeForbidden()
+      await expect(
+        erc20()
           .attach(USDT)
           .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
       ).toBeForbidden()
     })
 
-    it("signs sell USDC / USD3 -> XAUt with the avatar as receiver", async () => {
+    it("signs sell USDC -> XAUt with the avatar as receiver", async () => {
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
-      await expect(cowOrder(USD3, XAUt)).toBeAllowed()
     })
 
     it("rejects a receiver other than the avatar", async () => {
@@ -94,9 +96,10 @@ describe("xaut-carry-fund mainnet HARVESTER", () => {
       )
     })
 
-    it("rejects a buy token other than XAUt, and selling XAUt", async () => {
+    it("rejects a buy token other than XAUt, selling XAUt and selling USD3", async () => {
       await expect(cowOrder(USDC, USDT)).toBeForbidden()
       await expect(cowOrder(XAUt, USDC)).toBeForbidden()
+      await expect(cowOrder(USD3, XAUt)).toBeForbidden()
     })
   })
 })
