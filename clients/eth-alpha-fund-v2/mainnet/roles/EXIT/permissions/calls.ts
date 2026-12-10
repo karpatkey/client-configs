@@ -3,9 +3,11 @@ import { allow } from "zodiac-roles-sdk/kit"
 import {
   compoundV3,
   crvUSD,
+  DAI,
   morpho,
   USDC,
   USDG,
+  USDS,
   weETH,
   WETH,
   wstETH,
@@ -20,15 +22,64 @@ import {
 } from "../../../addresses"
 import { Parameters } from "../../../parameters"
 
-const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
+const litePsmUsdc = contracts.mainnet.spark.litePsmUsdcA
+const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
+const morphoBlue = contracts.mainnet.morpho.morphoBlue
+const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+const poolPrimeV3 = contracts.mainnet.aaveV3.poolPrimeV3
+const sparkPool = contracts.mainnet.spark.poolV3
+const usdsPsmWrapper = contracts.mainnet.spark.UsdsPsmWrapper
+
+// Morpho Blue markets MANAGER borrows on (USDC loan, 86% LLTV, AdaptiveCurve IRM):
+// 0xb323495f... wstETH, 0x7e585a93... wstETH, 0x85252bb8... weETH
+const wstethUsdcMarket = {
+  loanToken: USDC,
+  collateralToken: wstETH,
+  oracle: morpho.oracleWstEthUsdc,
+  irm: morpho.adaptativeCurveIrm,
+  lltv: 860000000000000000n,
+}
+const morphoMarkets = [
+  wstethUsdcMarket,
+  { ...wstethUsdcMarket, oracle: morpho.oracleWstEthUsdcV2 },
+  {
+    ...wstethUsdcMarket,
+    collateralToken: weETH,
+    oracle: morpho.oracleWeEthUsdc,
+  },
+]
 
 // Position exit: repay debt, withdraw collateral and vault shares, all to the avatar. No
 // borrow, no supply of collateral, no deposit into a position (wrapping ETH to WETH aside).
+// Every call passes through Exec Roles MANAGER, which must allow it too.
 export default (parameters: Parameters) =>
   [
     // WETH - wrap ETH that comes back from an unwind (redemptions settle in WETH)
     allow.mainnet.weth.deposit({ send: true }),
+
+    // Aave v3 Core - repay the avatar's USDC debt (the Pool pulls USDC). No borrow.
+    allowErc20Approve([USDC], [poolCoreV3]),
+    allow.mainnet.aaveV3.poolCoreV3.repay(USDC, undefined, undefined, c.avatar),
+
+    // Aave v3 Prime - repay the avatar's USDC debt, withdraw wstETH collateral to the avatar
+    allowErc20Approve([USDC], [poolPrimeV3]),
+    allow.mainnet.aaveV3.poolPrimeV3.repay(
+      USDC,
+      undefined,
+      undefined,
+      c.avatar
+    ),
+    allow.mainnet.aaveV3.poolPrimeV3.withdraw(wstETH, undefined, c.avatar),
+
+    // Spark - repay the avatar's DAI / USDC / USDS debt. No borrow.
+    allowErc20Approve([DAI, USDC, USDS], [sparkPool]),
+    allow.mainnet.spark.poolV3.repay(
+      c.or(DAI, USDC, USDS),
+      undefined,
+      undefined,
+      c.avatar
+    ),
 
     // Aave v3 Core and Spark - withdraw supplied WETH / wstETH / weETH to the avatar
     allow.mainnet.aaveV3.poolCoreV3.withdraw(
@@ -66,6 +117,18 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
 
+    // Compound v3 - ciUSDCv3: repay (supply USDC) and withdraw the wstETH collateral. withdraw
+    // is not scoped for USDC, so EXIT cannot borrow.
+    allowErc20Approve([USDC], [compoundV3.ciUSDCv3]),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(USDC),
+      targetAddress: compoundV3.ciUSDCv3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(wstETH),
+      targetAddress: compoundV3.ciUSDCv3,
+    },
+
     // Compound v3 - cUSDCv3: repay (supply USDC) and withdraw the LST collateral. withdraw is
     // not scoped for USDC, so EXIT cannot borrow.
     allowErc20Approve([USDC], [compoundV3.cUSDCv3]),
@@ -97,10 +160,30 @@ export default (parameters: Parameters) =>
       targetAddress: etherfiWithdrawalAssistant,
     },
 
+    // Morpho Blue - repay the avatar's USDC debt and withdraw its collateral to the avatar on
+    // the three markets above. No borrow, no supplyCollateral, no other market.
+    allowErc20Approve([USDC], [morphoBlue]),
+    ...morphoMarkets.flatMap((market) => [
+      allow.mainnet.morpho.morphoBlue.repay(
+        market,
+        undefined,
+        undefined,
+        c.avatar,
+        "0x"
+      ),
+      allow.mainnet.morpho.morphoBlue.withdrawCollateral(
+        market,
+        undefined,
+        c.avatar,
+        c.avatar
+      ),
+    ]),
+
     // Morpho Vaults - withdraw / redeem to the avatar. No forceDeallocate: its penalty is
     // charged to the avatar's shares, so it stays with MANAGER.
     ...[
       morpho.kpkEthYieldV2,
+      morpho.kpkUsdcPrimeV2,
       morpho.kpkUsdcYieldV2,
       morpho.kpkUsdcYieldRWA,
     ].flatMap((vault) => [
@@ -118,6 +201,13 @@ export default (parameters: Parameters) =>
     // to the request's withdrawer, the avatar). No deposit.
     allow.mainnet.origin.armWeth.requestRedeem(),
     allow.mainnet.origin.armWeth.claimRedeem(),
+
+    // Sky - LitePSM / UsdsPsmWrapper: sellGem turns USDC into DAI / USDS for a Spark repay;
+    // `usr` (the receiver) pinned to the avatar. No buyGem, no *NoFee variants.
+    allowErc20Approve([USDC], [litePsmUsdc]),
+    allow.mainnet.spark.litePsmUsdcA.sellGem(c.avatar),
+    allowErc20Approve([USDC], [usdsPsmWrapper]),
+    allow.mainnet.spark.UsdsPsmWrapper.sellGem(c.avatar),
 
     // YieldBasis - yb-WETH LT: emergency_withdraw only (proportional, no swap; pulls or pays
     // crvUSD). `withdraw` stays with MANAGER: its `min_assets` is set by the caller. No deposit.

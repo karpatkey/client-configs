@@ -191,6 +191,7 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
   describe("Morpho vaults: withdraw / redeem to the avatar only, no forceDeallocate", () => {
     for (const address of [
       morpho.kpkEthYieldV2,
+      morpho.kpkUsdcPrimeV2,
       morpho.kpkUsdcYieldV2,
       morpho.kpkUsdcYieldRWA,
     ]) {
@@ -366,6 +367,205 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
         await expect(pool().supply(WETH, 1n, avatar.address, 0)).toBeForbidden()
       })
     }
+  })
+
+  describe("Aave v3 Core: repay USDC for the avatar, no borrow", () => {
+    const pool = () => kit.asMember.aaveV3.poolCoreV3
+    const poolAddress = contracts.mainnet.aaveV3.poolCoreV3
+
+    it("approves USDC to the Pool and repays for the avatar", async () => {
+      await expect(erc20().attach(USDC).approve(poolAddress, 1n)).toBeAllowed()
+      await expect(pool().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
+    })
+
+    it("does not repay for a stranger, repay another asset or borrow", async () => {
+      await expect(pool().repay(USDC, 1n, 2, stranger)).toBeForbidden()
+      await expect(pool().repay(DAI, 1n, 2, avatar.address)).toBeForbidden()
+      await expect(pool().borrow(USDC, 1n, 2, 0, avatar.address)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+  })
+
+  describe("Aave v3 Prime: repay USDC, withdraw wstETH to the avatar, no borrow", () => {
+    const prime = () => kit.asMember.aaveV3.poolPrimeV3
+    const primeAddress = contracts.mainnet.aaveV3.poolPrimeV3
+
+    it("approves USDC to the Prime Pool, not wstETH", async () => {
+      await expect(erc20().attach(USDC).approve(primeAddress, 1n)).toBeAllowed()
+      await expect(
+        erc20().attach(wstETH).approve(primeAddress, 1n)
+      ).toBeForbidden()
+    })
+
+    it("repays USDC for the avatar and withdraws wstETH to the avatar", async () => {
+      await expect(prime().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
+      await expect(prime().withdraw(wstETH, 1n, avatar.address)).toBeAllowed()
+    })
+
+    it("does not repay for or withdraw to a stranger, withdraw USDC, supply or borrow", async () => {
+      await expect(prime().repay(USDC, 1n, 2, stranger)).toBeForbidden()
+      await expect(prime().withdraw(wstETH, 1n, stranger)).toBeForbidden()
+      await expect(prime().withdraw(USDC, 1n, avatar.address)).toBeForbidden()
+      await expect(prime().supply(wstETH, 1n, avatar.address, 0)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        prime().borrow(USDC, 1n, 2, 0, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+    })
+  })
+
+  describe("Spark: repay DAI / USDC / USDS for the avatar, no borrow", () => {
+    const spark = () => kit.asMember.spark.poolV3
+    const sparkAddress = contracts.mainnet.spark.poolV3
+
+    it("approves DAI, USDC and USDS to the Pool and repays for the avatar", async () => {
+      for (const token of [DAI, USDC, USDS]) {
+        await expect(
+          erc20().attach(token).approve(sparkAddress, 1n)
+        ).toBeAllowed()
+        await expect(spark().repay(token, 1n, 2, avatar.address)).toBeAllowed()
+      }
+    })
+
+    it("does not repay for a stranger, repay USDT or borrow", async () => {
+      await expect(spark().repay(DAI, 1n, 2, stranger)).toBeForbidden()
+      await expect(spark().repay(USDT, 1n, 2, avatar.address)).toBeForbidden()
+      await expect(spark().borrow(DAI, 1n, 2, 0, avatar.address)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+  })
+
+  describe("Morpho Blue: repay and withdraw collateral on the three markets, no borrow", () => {
+    const morphoBlue = contracts.mainnet.morpho.morphoBlue
+    const blue = () => kit.asMember.morpho.morphoBlue
+    const wstethUsdcA = {
+      loanToken: USDC,
+      collateralToken: wstETH,
+      oracle: morpho.oracleWstEthUsdc,
+      irm: morpho.adaptativeCurveIrm,
+      lltv: "860000000000000000",
+    }
+    const markets = [
+      wstethUsdcA,
+      { ...wstethUsdcA, oracle: morpho.oracleWstEthUsdcV2 },
+      {
+        ...wstethUsdcA,
+        collateralToken: weETH,
+        oracle: morpho.oracleWeEthUsdc,
+      },
+    ]
+
+    it("approves USDC to Morpho Blue, not the collateral", async () => {
+      await expect(erc20().attach(USDC).approve(morphoBlue, 1n)).toBeAllowed()
+      await expect(
+        erc20().attach(wstETH).approve(morphoBlue, 1n)
+      ).toBeForbidden()
+    })
+
+    it("repays for the avatar and withdraws collateral to the avatar", async () => {
+      for (const m of markets) {
+        await expect(
+          blue().repay(m, 1n, 0n, avatar.address, "0x")
+        ).toBeAllowed()
+        await expect(
+          blue().withdrawCollateral(m, 1n, avatar.address, avatar.address)
+        ).toBeAllowed()
+      }
+    })
+
+    it("does not borrow, supply collateral or act for / pay a stranger", async () => {
+      for (const m of markets) {
+        await expect(
+          blue().borrow(m, 1n, 0n, avatar.address, avatar.address)
+        ).toBeForbidden(Status.FunctionNotAllowed)
+        await expect(
+          blue().supplyCollateral(m, 1n, avatar.address, "0x")
+        ).toBeForbidden(Status.FunctionNotAllowed)
+        await expect(blue().repay(m, 1n, 0n, stranger, "0x")).toBeForbidden()
+        await expect(
+          blue().withdrawCollateral(m, 1n, avatar.address, stranger)
+        ).toBeForbidden()
+      }
+    })
+
+    it("does not act on another market", async () => {
+      const other = { ...wstethUsdcA, lltv: "915000000000000000" }
+      await expect(
+        blue().repay(other, 1n, 0n, avatar.address, "0x")
+      ).toBeForbidden()
+      await expect(
+        blue().withdrawCollateral(other, 1n, avatar.address, avatar.address)
+      ).toBeForbidden()
+    })
+  })
+
+  describe("Compound v3 ciUSDCv3: repay USDC, withdraw wstETH", () => {
+    const ci = () => kit.asMember.compoundV3.comet.attach(compoundV3.ciUSDCv3)
+
+    it("approves USDC to ciUSDCv3, not wstETH", async () => {
+      await expect(
+        erc20().attach(USDC).approve(compoundV3.ciUSDCv3, 1n)
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(wstETH).approve(compoundV3.ciUSDCv3, 1n)
+      ).toBeForbidden()
+    })
+
+    it("repays USDC and withdraws wstETH", async () => {
+      await expect(ci().supply(USDC, 1n)).toBeAllowed()
+      await expect(ci().withdraw(wstETH, 1n)).toBeAllowed()
+    })
+
+    it("cannot borrow (withdraw USDC), supply collateral or use the To / From variants", async () => {
+      await expect(ci().withdraw(USDC, 1n)).toBeForbidden()
+      await expect(ci().supply(wstETH, 1n)).toBeForbidden()
+      await expect(ci().withdrawTo(stranger, wstETH, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+  })
+
+  describe("Sky: USDC to DAI / USDS for a repay, to the avatar only", () => {
+    const lite = () => kit.asMember.spark.litePsmUsdcA
+    const wrapper = () => kit.asMember.spark.UsdsPsmWrapper
+
+    it("approves USDC to the LitePSM and the wrapper, not DAI / USDS", async () => {
+      await expect(
+        erc20().attach(USDC).approve(contracts.mainnet.spark.litePsmUsdcA, 1n)
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(USDC).approve(contracts.mainnet.spark.UsdsPsmWrapper, 1n)
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(DAI).approve(contracts.mainnet.spark.litePsmUsdcA, 1n)
+      ).toBeForbidden()
+    })
+
+    it("sells USDC for DAI / USDS to the avatar", async () => {
+      await expect(lite().sellGem(avatar.address, 1n)).toBeAllowed()
+      await expect(wrapper().sellGem(avatar.address, 1n)).toBeAllowed()
+    })
+
+    it("does not pay a stranger, buy USDC or use the no-fee variants", async () => {
+      await expect(lite().sellGem(stranger, 1n)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(wrapper().sellGem(stranger, 1n)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(lite().buyGem(avatar.address, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(wrapper().buyGem(avatar.address, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(lite().sellGemNoFee(avatar.address, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
   })
 
   describe("Origin ARM (WETH): redeem only", () => {
