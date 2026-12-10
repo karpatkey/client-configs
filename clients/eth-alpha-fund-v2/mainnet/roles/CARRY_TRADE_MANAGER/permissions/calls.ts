@@ -145,14 +145,17 @@ export default (parameters: Parameters) =>
 
     // Compound v3 - USDC Market (cUSDCv3): wstETH / weETH collateral, USDC debt. Same shape as
     // ciUSDCv3.
-    allowErc20Approve([wstETH, weETH, USDC], [compoundV3.cUSDCv3]),
+    allowErc20Approve(
+      [wstETH, weETH, USDC],
+      [contracts.mainnet.compoundV3.cUsdcV3]
+    ),
     {
       ...allow.mainnet.compoundV3.comet.supply(c.or(wstETH, weETH, USDC)),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
     {
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, USDC)),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
 
     // Morpho Vaults - kpk USDC Yield v2 / kpk USDC Yield RWA - Force deallocate (unlock

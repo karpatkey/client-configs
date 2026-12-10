@@ -131,14 +131,14 @@ export default (parameters: Parameters) =>
 
     // Compound v3 - cUSDCv3: repay (supply USDC) and withdraw the LST collateral. withdraw is
     // not scoped for USDC, so EXIT cannot borrow.
-    allowErc20Approve([USDC], [compoundV3.cUSDCv3]),
+    allowErc20Approve([USDC], [contracts.mainnet.compoundV3.cUsdcV3]),
     {
       ...allow.mainnet.compoundV3.comet.supply(USDC),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
     {
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH)),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
 
     // ether.fi - unwrap weETH to eETH, then request the withdrawal and claim the ETH through

@@ -51,7 +51,8 @@ const mainSpokeAddress = contracts.mainnet.aaveV4.mainSpoke
 const bluechipSpokeAddress = contracts.mainnet.aaveV4.bluechipSpoke
 const mainSpoke = () => kit.asMember.aaveV4.mainSpoke
 const bluechipSpoke = () => kit.asMember.aaveV4.bluechipSpoke
-const comet = () => kit.asMember.compoundV3.comet.attach(compoundV3.cUSDCv3)
+const comet = () =>
+  kit.asMember.compoundV3.comet.attach(contracts.mainnet.compoundV3.cUsdcV3)
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 
 const cowOrder = (
@@ -469,11 +470,13 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     it("approves wstETH / weETH / USDC to cUSDCv3, not WETH", async () => {
       for (const token of [wstETH, weETH, USDC]) {
         await expect(
-          erc20().attach(token).approve(compoundV3.cUSDCv3, 1n)
+          erc20()
+            .attach(token)
+            .approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
         ).toBeAllowed()
       }
       await expect(
-        erc20().attach(WETH).approve(compoundV3.cUSDCv3, 1n)
+        erc20().attach(WETH).approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
       ).toBeForbidden()
     })
 

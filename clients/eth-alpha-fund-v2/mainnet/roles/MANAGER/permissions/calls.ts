@@ -162,14 +162,17 @@ export default (parameters: Parameters) =>
     // msg.sender, the avatar: supply LST adds collateral and supply USDC repays; withdraw LST
     // removes collateral and withdraw USDC borrows. No To / From variants, allow / allowBySig,
     // transfers or buyCollateral. The Comet pulls the asset, hence the approval.
-    allowErc20Approve([wstETH, weETH, USDC], [compoundV3.cUSDCv3]),
+    allowErc20Approve(
+      [wstETH, weETH, USDC],
+      [contracts.mainnet.compoundV3.cUsdcV3]
+    ),
     {
       ...allow.mainnet.compoundV3.comet.supply(c.or(wstETH, weETH, USDC)),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
     {
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, USDC)),
-      targetAddress: compoundV3.cUSDCv3,
+      targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
 
     // Curve - USDG/USDC StableSwap-NG pool (coins(0) USDG, coins(1) USDC): swap both ways, for

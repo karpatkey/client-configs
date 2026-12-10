@@ -134,8 +134,8 @@ export const wNXM = "0x0d438F3b5175Bebc262bF23753C1E53d03432bDE"
 export const wstETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
 export const XAUt = "0x68749665FF8D2d112Fa859AA293F07A622782F38"
 export const x3CRV = "0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490"
-export const YB = "0x01791F726B4103694969820be083196cC7c045fF" // YieldBasis governance / gauge emissions token
 export const wstUSR = "0x1202F5C7b4B9E47a1A484E8B270be34dbbC75055"
+export const YB = "0x01791F726B4103694969820be083196cC7c045fF" // YieldBasis governance / gauge emissions token
 
 // Protocols
 export const aaveV3 = {
@@ -243,9 +243,6 @@ export const balancerV3 = {
 } as const
 
 export const compoundV3 = {
-  // Compound v3 USDC Market (cUSDCv3) - collaterals include wstETH and weETH. Source: defiOS
-  // compound_v3 card, baseToken() == USDC checked onchain 9 Dec 2026
-  cUSDCv3: "0xc3d688B66703497DAA19211EEdff47f25384cdc3",
   // Compound v3 Institutional Market (ciUSDCv3)
   ciUSDCv3: "0x207158a267CBD2598BB3d611D8CBdEE2709F2F8C",
 } as const

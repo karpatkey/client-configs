@@ -37,7 +37,8 @@ const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 const spoke = () => kit.asMember.aaveV4.mainSpoke
 const bluechipSpoke = () => kit.asMember.aaveV4.bluechipSpoke
 const erc20 = () => kit.asMember.weth
-const comet = () => kit.asMember.compoundV3.comet.attach(compoundV3.cUSDCv3)
+const comet = () =>
+  kit.asMember.compoundV3.comet.attach(contracts.mainnet.compoundV3.cUsdcV3)
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const bluechipSpokeAddress = contracts.mainnet.aaveV4.bluechipSpoke
 
@@ -168,10 +169,10 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
   describe("Compound v3 cUSDCv3", () => {
     it("approves USDC to cUSDCv3, not wstETH", async () => {
       await expect(
-        erc20().attach(USDC).approve(compoundV3.cUSDCv3, 1n)
+        erc20().attach(USDC).approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
       ).toBeAllowed()
       await expect(
-        erc20().attach(wstETH).approve(compoundV3.cUSDCv3, 1n)
+        erc20().attach(wstETH).approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
       ).toBeForbidden()
     })
 

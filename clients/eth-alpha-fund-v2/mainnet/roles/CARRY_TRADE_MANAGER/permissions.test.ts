@@ -454,16 +454,18 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
   })
 
   describe("G - Compound v3 USDC Market (cUSDCv3): wstETH / weETH collateral, USDC debt", () => {
-    const cu = () => comet(compoundV3.cUSDCv3)
+    const cu = () => comet(contracts.mainnet.compoundV3.cUsdcV3)
 
     it("approves wstETH, weETH and USDC to the Comet, not WETH", async () => {
       for (const token of [wstETH, weETH, USDC]) {
         await expect(
-          erc20().attach(token).approve(compoundV3.cUSDCv3, 1n)
+          erc20()
+            .attach(token)
+            .approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
         ).toBeAllowed()
       }
       await expect(
-        erc20().attach(WETH).approve(compoundV3.cUSDCv3, 1n)
+        erc20().attach(WETH).approve(contracts.mainnet.compoundV3.cUsdcV3, 1n)
       ).toBeForbidden()
     })
 
