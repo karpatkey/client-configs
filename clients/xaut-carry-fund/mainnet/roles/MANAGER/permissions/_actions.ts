@@ -1,5 +1,5 @@
 import { allow as allowAction } from "defi-kit/eth"
-import { morpho, USDC, XAUt } from "@/addresses/eth"
+import { morpho, USDC, USDT, XAUt } from "@/addresses/eth"
 
 export default [
   // Aave v3 Core Market - Deposit/withdraw XAUt
@@ -16,5 +16,13 @@ export default [
   allowAction.cowswap.swap({
     sell: [XAUt, USDC],
     buy: [XAUt, USDC],
+  }),
+
+  // CowSwap - USDC <-> USDT, kept apart from the XAUt set so that XAUt stays tradable against
+  // USDC only. Covers the stablecoins borrowable on the Aave v4 Gold Spoke: swap a USDT borrow
+  // into USDC for the Morpho vaults and back to repay.
+  allowAction.cowswap.swap({
+    sell: [USDC, USDT],
+    buy: [USDC, USDT],
   }),
 ]
