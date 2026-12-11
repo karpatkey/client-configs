@@ -11,6 +11,7 @@ import {
   morpho,
   USDC,
   USDG,
+  USDS,
   USDT,
   WBTC,
   yo,
@@ -586,6 +587,94 @@ describe("cbbtc-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
         blue().withdraw(usdcCbBtc, 1n, 0n, avatar.address, avatar.address)
       ).toBeForbidden(Status.FunctionNotAllowed)
       await expect(blue().setAuthorization(stranger, true)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+  })
+
+  describe("J - Spark (venue_kind: spark): cbBTC collateral, USDC debt", () => {
+    const spark = () => kit.asMember.spark.poolV3
+    const sparkPool = contracts.mainnet.spark.poolV3
+
+    it("approves cbBTC and USDC to the Pool, and to no one else", async () => {
+      for (const [token, decimals] of [
+        [cbBTC, 8],
+        [USDC, 6],
+      ] as const) {
+        await expect(
+          erc20().attach(token).approve(sparkPool, parseUnits("1", decimals))
+        ).toBeAllowed()
+        await expect(erc20().attach(token).approve(sparkPool, 0n)).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(stranger, parseUnits("1", decimals))
+        ).toBeForbidden()
+      }
+      for (const [token, decimals] of [
+        [USDS, 18],
+        [USDT, 6],
+        [WBTC, 8],
+      ] as const) {
+        await expect(
+          erc20().attach(token).approve(sparkPool, parseUnits("1", decimals))
+        ).toBeForbidden()
+      }
+    })
+
+    it("supplies, enables as collateral and withdraws cbBTC for the avatar", async () => {
+      await expect(spark().supply(cbBTC, 1n, avatar.address, 0)).toBeAllowed()
+      await expect(
+        spark().setUserUseReserveAsCollateral(cbBTC, true)
+      ).toBeAllowed()
+      await expect(spark().withdraw(cbBTC, 1n, avatar.address)).toBeAllowed()
+    })
+
+    it("forbids disabling cbBTC as collateral, other collateral and a third party", async () => {
+      await expect(
+        spark().setUserUseReserveAsCollateral(cbBTC, false)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      for (const asset of [WBTC, USDC]) {
+        await expect(
+          spark().setUserUseReserveAsCollateral(asset, true)
+        ).toBeForbidden(Status.ParameterNotAllowed)
+        await expect(
+          spark().supply(asset, 1n, avatar.address, 0)
+        ).toBeForbidden()
+        await expect(
+          spark().withdraw(asset, 1n, avatar.address)
+        ).toBeForbidden()
+      }
+      await expect(spark().supply(cbBTC, 1n, stranger, 0)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(spark().withdraw(cbBTC, 1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("borrows and repays USDC for the avatar", async () => {
+      await expect(spark().borrow(USDC, 1n, 2, 0, avatar.address)).toBeAllowed()
+      await expect(spark().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
+    })
+
+    it("forbids USDT, USDS and other debt assets, and borrowing or repaying for a third party", async () => {
+      for (const asset of [USDT, USDS, USDG, cbBTC]) {
+        await expect(
+          spark().borrow(asset, 1n, 2, 0, avatar.address)
+        ).toBeForbidden()
+        await expect(
+          spark().repay(asset, 1n, 2, avatar.address)
+        ).toBeForbidden()
+      }
+      await expect(spark().borrow(USDC, 1n, 2, 0, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(spark().repay(USDC, 1n, 2, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("forbids e-mode switching", async () => {
+      await expect(spark().setUserEMode(1)).toBeForbidden(
         Status.FunctionNotAllowed
       )
     })
