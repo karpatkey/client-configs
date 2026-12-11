@@ -1,6 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { cbBTC, compoundV3, morpho, USDC, USDG } from "@/addresses/eth"
+import { cbBTC, compoundV3, morpho, USDC, USDG, yo } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -149,4 +149,15 @@ export default (parameters: Parameters) =>
       ),
       targetAddress: morpho.kpkYoEcosystem,
     },
+
+    // yoUSD Edge (YO Protocol, USDC) - oracle-priced ERC-4626 with an async exit: the `yo_vault`
+    // supply position kind of the carry-trade manager. Deposit for the avatar; exit through
+    // `requestRedeem` with receiver and owner pinned to the avatar (the USDC is pushed to the
+    // avatar, at once or when YO fulfils). Not scoped: `redeem` (an alias of `requestRedeem` the
+    // manager never sends; EXIT and MANAGER hold it), `withdraw` (always reverts), `mint`,
+    // `cancelRedeem`, share `transfer` / `approve`. Same legs as the YO XAUt CTM (#292).
+    // Hand-scoped, defi-kit has no action for this vault.
+    allowErc20Approve([USDC], [yo.usdEdge]),
+    allow.mainnet.yo.edgeVault.deposit(undefined, c.avatar),
+    allow.mainnet.yo.edgeVault.requestRedeem(undefined, c.avatar, c.avatar),
   ] satisfies PermissionList
