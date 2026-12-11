@@ -9,6 +9,7 @@ import { Parameters } from "../../../parameters"
 
 const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
 const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+const sparkPool = contracts.mainnet.spark.poolV3
 const curveUsdgUsdcPool = contracts.mainnet.curve.usdgUsdcPool
 
 // The kpk-agents carry-trade manager for this fund, on its own signer: cbBTC collateral on the
@@ -17,7 +18,9 @@ const curveUsdgUsdcPool = contracts.mainnet.curve.usdgUsdcPool
 // Vault. Only the calls the manager signs: no other reserve, no WBTC, no stablecoin supply,
 // nothing on behalf of or to a third party.
 // The same legs exist on the Aave v3 Core pool (cbBTC collateral, USDC debt) for `venue_kind:
-// aave_v3`, and on the Compound v3 Institutional Market (ciUSDCv3, same assets).
+// aave_v3`, on Spark (same assets, `venue_kind: spark`), on Morpho Blue (the USDC/cbBTC 86%
+// market, `venue_kind: morpho_market`; _actions.ts) and on the Compound v3 Institutional Market
+// (ciUSDCv3, same assets).
 export default (parameters: Parameters) =>
   [
     // Aave v3 Core Market (venue_kind: aave_v3) - cbBTC collateral: supply for the avatar, enable
@@ -28,6 +31,15 @@ export default (parameters: Parameters) =>
     allow.mainnet.aaveV3.poolCoreV3.setUserUseReserveAsCollateral(cbBTC, true),
     allow.mainnet.aaveV3.poolCoreV3.supply(cbBTC, undefined, c.avatar),
     allow.mainnet.aaveV3.poolCoreV3.withdraw(cbBTC, undefined, c.avatar),
+
+    // Spark (venue_kind: spark) - cbBTC collateral: supply for the avatar, enable as collateral
+    // (only ever `true`), withdraw to the avatar. The Pool pulls cbBTC on supply, hence the
+    // approval. Borrow / repay USDC and its approval are in _actions.ts. Hand-scoped rather than
+    // defi-kit's spark.deposit, which would also let the role disable cbBTC as collateral.
+    allowErc20Approve([cbBTC], [sparkPool]),
+    allow.mainnet.spark.poolV3.setUserUseReserveAsCollateral(cbBTC, true),
+    allow.mainnet.spark.poolV3.supply(cbBTC, undefined, c.avatar),
+    allow.mainnet.spark.poolV3.withdraw(cbBTC, undefined, c.avatar),
 
     // Aave v4 Bluechip Spoke - The Spoke pulls the asset on supply (cbBTC) and on repay (USDC,
     // USDG), hence the approvals.
