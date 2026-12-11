@@ -473,4 +473,121 @@ describe("cbbtc-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       ).toBeForbidden(Status.FunctionNotAllowed)
     })
   })
+
+  describe("I - Morpho Blue (venue_kind: morpho_market): the USDC/cbBTC 86% market", () => {
+    const morphoBlue = contracts.mainnet.morpho.morphoBlue
+    const blue = () => kit.asMember.morpho.morphoBlue
+    const usdcCbBtc = {
+      // 0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64
+      loanToken: USDC,
+      collateralToken: cbBTC,
+      oracle: morpho.oracleCbBtcUsdc,
+      irm: morpho.adaptativeCurveIrm,
+      lltv: "860000000000000000",
+    }
+
+    it("approves cbBTC and USDC to Morpho Blue, and to no one else", async () => {
+      for (const [token, decimals] of [
+        [cbBTC, 8],
+        [USDC, 6],
+      ] as const) {
+        await expect(
+          erc20().attach(token).approve(morphoBlue, parseUnits("1", decimals))
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(morphoBlue, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(stranger, parseUnits("1", decimals))
+        ).toBeForbidden()
+      }
+    })
+
+    it("supplies / withdraws cbBTC and borrows / repays USDC for the avatar", async () => {
+      await expect(
+        blue().supplyCollateral(usdcCbBtc, 1n, avatar.address, "0x")
+      ).toBeAllowed()
+      await expect(
+        blue().borrow(usdcCbBtc, 1n, 0n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      // repay by assets, and by shares (the automation names the borrow shares for a full repay)
+      await expect(
+        blue().repay(usdcCbBtc, 1n, 0n, avatar.address, "0x")
+      ).toBeAllowed()
+      await expect(
+        blue().repay(usdcCbBtc, 0n, 1n, avatar.address, "0x")
+      ).toBeAllowed()
+      await expect(
+        blue().withdrawCollateral(usdcCbBtc, 1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("forbids a third-party onBehalf or receiver, and callback data", async () => {
+      await expect(
+        blue().borrow(usdcCbBtc, 1n, 0n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().borrow(usdcCbBtc, 1n, 0n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().withdrawCollateral(usdcCbBtc, 1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().withdrawCollateral(usdcCbBtc, 1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().supplyCollateral(usdcCbBtc, 1n, stranger, "0x")
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().repay(usdcCbBtc, 1n, 0n, stranger, "0x")
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().supplyCollateral(usdcCbBtc, 1n, avatar.address, "0x01")
+      ).toBeForbidden()
+      await expect(
+        blue().repay(usdcCbBtc, 1n, 0n, avatar.address, "0x01")
+      ).toBeForbidden()
+    })
+
+    it("forbids any other market: USDT/cbBTC, USDC/WBTC, a wrong oracle or LLTV", async () => {
+      const others = [
+        // USDT/cbBTC (86%): MANAGER allows it, this role does not
+        {
+          ...usdcCbBtc,
+          loanToken: USDT,
+          oracle: "0x9F983115741D0F7F2EAE07831415057AD3de34d2",
+        },
+        // USDC/WBTC (86%): WBTC has its own fund
+        { ...usdcCbBtc, collateralToken: WBTC, oracle: morpho.oracleWbtcUsdc },
+        { ...usdcCbBtc, oracle: morpho.oracleWbtcUsdc },
+        { ...usdcCbBtc, lltv: "915000000000000000" },
+      ]
+      for (const m of others) {
+        await expect(
+          blue().supplyCollateral(m, 1n, avatar.address, "0x")
+        ).toBeForbidden()
+        await expect(
+          blue().borrow(m, 1n, 0n, avatar.address, avatar.address)
+        ).toBeForbidden()
+        await expect(
+          blue().repay(m, 1n, 0n, avatar.address, "0x")
+        ).toBeForbidden()
+        await expect(
+          blue().withdrawCollateral(m, 1n, avatar.address, avatar.address)
+        ).toBeForbidden()
+      }
+    })
+
+    it("forbids the other Morpho Blue calls: supply, withdraw and authorization", async () => {
+      await expect(
+        blue().supply(usdcCbBtc, 1n, 0n, avatar.address, "0x")
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(
+        blue().withdraw(usdcCbBtc, 1n, 0n, avatar.address, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(blue().setAuthorization(stranger, true)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+  })
 })

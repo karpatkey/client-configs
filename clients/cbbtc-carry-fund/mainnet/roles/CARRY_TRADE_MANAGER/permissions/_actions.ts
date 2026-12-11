@@ -11,6 +11,17 @@ export default [
   // to repay. Same scope as HF_KEEPER.
   allowAction.cowswap.swap({ sell: [USDC, USDG], buy: [USDC, USDG] }),
 
+  // Morpho Blue (venue_kind: morpho_market) - the USDC/cbBTC (86%) market, pinned by id:
+  // supplyCollateral, withdrawCollateral, borrow and repay, with onBehalf and receiver fixed to
+  // the avatar and empty callback data, plus the cbBTC / USDC approvals to Morpho Blue. No other
+  // market. MANAGER already holds the same market.
+  // - USDC/cbBTC (86%) - id: 0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64
+  allowAction.morphoMarkets.borrow({
+    targets: [
+      "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+    ],
+  }),
+
   // Morpho Vaults - kpk USDC Yield v2 and the KPK-curated YO Ecosystem Vault (USDC)
   allowAction.morphoVaults.deposit({
     targets: [morpho.kpkUsdcYieldV2, morpho.kpkYoEcosystem],
