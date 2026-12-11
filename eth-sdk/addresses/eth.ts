@@ -135,6 +135,7 @@ export const wstETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
 export const XAUt = "0x68749665FF8D2d112Fa859AA293F07A622782F38"
 export const x3CRV = "0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490"
 export const wstUSR = "0x1202F5C7b4B9E47a1A484E8B270be34dbbC75055"
+export const YB = "0x01791F726B4103694969820be083196cC7c045fF" // YieldBasis governance / gauge emissions token
 
 // Protocols
 export const aaveV3 = {
@@ -362,6 +363,12 @@ export const morpho = {
   oracleEthplusUsdc: "0x83Fb5ff55eAA528F0C0f95c3f270b85E5d094756",
   oracleRlpUsdc: "0x19018450A02bC5c1994eaD517498311f64B2626a",
   oracleWstEthUsdc: "0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2",
+  // wstETH/ETH then ETH/USD feeds; Morpho Blue wstETH/USDC (86%) market
+  // 0x7e585a933ffe8443c371b4f8cfeb4430f5f6a14c2f32a898c26662c67a1cb8b8
+  oracleWstEthUsdcV2: "0xe087AD7FE989cF63F8383579D160a20Ee7e69F9F",
+  // weETH/ETH then ETH/USD feeds; Morpho Blue weETH/USDC (86%) market
+  // 0x85252bb8485c99bba46fe149c7dd2aad83672640f53c630890673cf1848ba16e
+  oracleWeEthUsdc: "0xa3A7A3ceFee206f9d7Fe00eC3C83324ED4228411",
   oracleWbtcUsdc: "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
   oracleCbBtcUsdc: "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
   oracleWstEthWeth: "0xbD60A6770b27E084E8617335ddE769241B0e71D8",
