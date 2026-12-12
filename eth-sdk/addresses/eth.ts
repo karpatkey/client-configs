@@ -76,6 +76,7 @@ export const PENDLE = "0x808507121B80c02388fAd14726482e061B8da827"
 export const PNK = "0x93ED3FBe21207Ec2E8f2d3c3de6e058Cb73Bc04d"
 export const POL = "0x455e53CBB86018Ac2B8092FdCd39d8444aFFC3F6"
 export const PYTH = "0xeFc0CED4B3D536103e76a1c4c74F0385C8F4Bdd3"
+export const PYUSD = "0x6c3ea9036406852006290770BEdFcAbA0e23A0e8" // PayPal USD (Paxos)
 export const RAD = "0x31c8EAcBFFdD875c74b94b077895Bd78CF1E64A3"
 export const RAI = "0x03ab458634910AaD20eF5f1C8ee96F1D6ac54919"
 export const RLUSD = "0x8292Bb45bf1Ee4d140127049757C2E0fF06317eD"
@@ -245,6 +246,8 @@ export const balancerV3 = {
 export const compoundV3 = {
   // Compound v3 Institutional Market (ciUSDCv3)
   ciUSDCv3: "0x207158a267CBD2598BB3d611D8CBdEE2709F2F8C",
+  // Compound v3 Institutional Market (ciUSDGv3)
+  ciUSDGv3: "0xe58fC3D0ECcB7dE485CD1F477427b680c96436d0",
 } as const
 
 export const convex = {
@@ -434,11 +437,14 @@ export const pendle = {
   // Markets
   marketUsde05Feb2026: "0xAADBC004DAcF10e1fdbd87ca1a40ecAF77CC5B02",
   marketSusds26Nov2026: "0x9c560ebaf78e596cbcc27411d633a74d628dd7dc",
+  marketSusds27May2027: "0x50d24456ed009a1461a159a2b4dcd12adfe6a60b",
   // PTs
   ptUsde05Feb2026: "0x1F84a51296691320478c98b8d77f2Bbd17D34350",
   ptSusds26Nov2026: "0xdc169abe56461a2e0c034da431ac2a3ebf596094",
+  ptSusds27May2027: "0x49080d5e26227B5c98e0662A7498A9Dd60c56b06",
   // YTs
   ytSusds26Nov2026: "0xc7b8551c6b286ce0b44952320e940bd3dee58a09",
+  ytSusds27May2027: "0xC2de924D686Ff2D69a14c85aECB81A33240B7e23",
 } as const
 
 export const polygon = {

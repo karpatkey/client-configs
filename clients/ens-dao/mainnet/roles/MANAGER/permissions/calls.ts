@@ -568,16 +568,17 @@ export default (parameters: Parameters) =>
     allow.mainnet.origin.oEthVault.claimWithdrawal(),
     allow.mainnet.origin.oEthVault.claimWithdrawals(),
 
-    // Pendle - PT-sUSDS-26NOV2026: buy / sell / redeem at maturity (RouterV4)
+    // Pendle - PT-sUSDS-27MAY2027: buy / sell / redeem at maturity (RouterV4)
+    // Same scoping as the (matured) PT-sUSDS-26NOV2026, which it replaces.
     // Aggregator-free routes only (pendleSwap = zeroAddress, swapType NONE) and
     // no limit-order fills; recipient pinned to the avatar Safe.
     allowErc20Approve(
-      [sUSDS, USDS, pendle.ptSusds26Nov2026],
+      [sUSDS, USDS, pendle.ptSusds27May2027],
       [contracts.mainnet.pendle.routerV4]
     ),
     allow.mainnet.pendle.routerV4.swapExactTokenForPt(
       c.avatar,
-      pendle.marketSusds26Nov2026,
+      pendle.marketSusds27May2027,
       undefined,
       undefined,
       {
@@ -598,7 +599,7 @@ export default (parameters: Parameters) =>
     ),
     allow.mainnet.pendle.routerV4.swapExactPtForToken(
       c.avatar,
-      pendle.marketSusds26Nov2026,
+      pendle.marketSusds27May2027,
       undefined,
       {
         tokenOut: c.or(sUSDS, USDS),
@@ -618,7 +619,7 @@ export default (parameters: Parameters) =>
     ),
     allow.mainnet.pendle.routerV4.redeemPyToToken(
       c.avatar,
-      pendle.ytSusds26Nov2026,
+      pendle.ytSusds27May2027,
       undefined,
       {
         tokenOut: c.or(sUSDS, USDS),
