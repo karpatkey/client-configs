@@ -73,7 +73,24 @@ export default (parameters: Parameters) =>
       targetAddress: morpho.kpkUsdcYieldRWA,
     },
 
-    // Morpho Vault - kpk USDC Yield v2 / kpk USDC Yield RWA / YO Ecosystem Vault - Force deallocate (unlock
+    // Morpho Vault - KPK USDT Yield (VaultV2, not yet in DeFi-Kit): the scope DeFi-Kit's
+    // morphoVaults.deposit gives kpk USDC Yield v2, with USDT. Approve to the vault, deposit for
+    // the avatar, withdraw / redeem with receiver and owner pinned to the avatar Safe.
+    allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
+    {
+      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+
+    // Morpho Vault - kpk USDC Yield v2 / kpk USDC Yield RWA / KPK USDT Yield / YO Ecosystem Vault - Force deallocate (unlock
     // liquidity across the vault's underlying markets before a withdrawal) - onBehalf pinned to the avatar Safe
     {
       ...allow.mainnet.morpho.vault.forceDeallocate(
@@ -92,6 +109,15 @@ export default (parameters: Parameters) =>
         c.avatar
       ),
       targetAddress: morpho.kpkUsdcYieldRWA,
+    },
+    {
+      ...allow.mainnet.morpho.vault.forceDeallocate(
+        undefined,
+        undefined,
+        undefined,
+        c.avatar
+      ),
+      targetAddress: morpho.kpkUsdtYield,
     },
     {
       ...allow.mainnet.morpho.vault.forceDeallocate(

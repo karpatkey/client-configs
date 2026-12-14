@@ -357,6 +357,7 @@ export const morpho = {
   kpkEurcYieldV2: "0xa877D5bb0274dcCbA8556154A30E1Ca4021a275f", // kpk EURC Yield v2
   kpkUsdtPrimeV1: "0xdaD4e51d64c3B65A9d27aD9F3185B09449712065", // kpk USDT Prime v1
   kpkUsdtPrimeV2: "0x870F0BF29A25A40E7CC087cD5C53e70C11F2C8A8", // kpk USDT Prime v2
+  kpkUsdtYield: "0x9812763d1a606bb8c1d5AFF439B2Bf2bf6C7f00a", // KPK USDT Yield (VaultV2)
   kpkYoEcosystem: "0x355A1c6A3f1946d4DbD7cE932492925AB9F261a7", // kpk YO Ecosystem Vault (VaultV2)
 
   // Oracles
