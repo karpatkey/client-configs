@@ -193,6 +193,7 @@ export const contracts = {
     origin: {
       oEthZapper: "0x9858e47BCbBe6fBAC040519B02d7cd4B2C470C66",
       armOethWeth: "0x6bac785889A4127dB0e0CeFEE88E0a9F1Aaf3cC7",
+      armWeth: "0x68025A4615407993A680102b08a23A61D11C657C", // WETH ARM (MultiAssetARM proxy, impl 0xE0dbA0EF9a1C7DF2A94386a3187E9360e1B2c1fb); ABI is the implementation's
       oEthVault: "0x39254033945AA2E4809Cc2977E7087BEE48bd7Ab",
       oEth: "0x856c4Efb76C1D1AE02e20CEB03A2A6a08b0b8dC3",
     },
@@ -268,6 +269,10 @@ export const contracts = {
     },
     votium: {
       bribe: "0x19BBC3463Dd8d07f55438014b021Fb457EBD4595",
+    },
+    yieldBasis: {
+      ybWeth: "0x2B9c9f3BdcEb5d8E36a4704F08a78Fca53343cEa", // yb-WETH LT (market 10), Curve WETH/crvUSD pool 0x656341Ef90b622c6634e0573772FfB7f3669b9f3
+      ybWethGauge: "0xd829456FD63Ada7DE0657714A3A7A26DE403E3D8", // yb-WETH LiquidityGauge (ERC-4626 over yb-WETH, YB emissions): LT.staker() and the factory's market 10 entry
     },
     yo: {
       edgeVault: "0x5DD8BFa6C5C68D05d25EF6143E05C11E26c4cDB7", // yoUSD Edge (USDC) - TransparentUpgradeableProxy, impl YoVault 0xc84a6E01BFF58996540F1ABC22355A9DFE0d78DC. ABI is the subset in use, not the full YoVault ABI
