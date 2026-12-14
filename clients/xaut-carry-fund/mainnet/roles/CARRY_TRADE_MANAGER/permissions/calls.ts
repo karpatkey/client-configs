@@ -24,12 +24,12 @@ const usdcVaults = [morpho.kpkUsdcYieldV2, morpho.kpkUsdcYieldRWA]
 // for the avatar: XAUt collateral (supply, enable as collateral, withdraw), USDC and USDT debt
 // on Aave v3 Core (borrow / repay, in `_actions.ts`) and on the Aave v4 Gold Spoke
 // (borrow / repay), the borrowed USDC deposited into and withdrawn from kpk USDC Yield v2 and
-// kpk USDC Yield RWA, the CoW XAUt <-> USDC and USDC <-> USDT swaps and the Merkl claim.
+// kpk USDC Yield RWA, the borrowed USDT deposited into and withdrawn from KPK USDT Yield, the CoW XAUt <-> USDC and USDC <-> USDT swaps and the Merkl claim.
 // Not scoped:
 // the eMode switch (MANAGER sets category 43), USDC supply on Aave, the Gold Spoke user refresh
 // calls (the Spoke refreshes both inside borrow, withdraw and setUsingAsCollateral; MANAGER keeps
-// them), position managers, multicall, permitReserve, liquidationCall, `redeem` / `mint` /
-// `forceDeallocate` on the vaults, yoUSD Edge, the YO Ecosystem Vault (out of scope for this role).
+// them), position managers, multicall, permitReserve, liquidationCall, `mint` / `redeem` /
+// `forceDeallocate` on the USDC vaults, yoUSD Edge, the YO Ecosystem Vault (out of scope for this role).
 export default (parameters: Parameters) =>
   [
     // Aave v3 Core Market - XAUt collateral: supply for the avatar, enable as collateral (only
@@ -83,6 +83,29 @@ export default (parameters: Parameters) =>
         targetAddress: vault,
       },
     ]),
+
+    // Morpho Vault - KPK USDT Yield (VaultV2, asset USDT, 18-dec shares): the borrowed USDT is
+    // deposited here. Approve (amount open, so a reset to 0 works: USDT only accepts a new
+    // non-zero allowance from 0), deposit and mint for the avatar, withdraw and redeem with
+    // receiver and owner both the avatar. Same as MANAGER. Hand-scoped because defi-kit's
+    // morphoVaults does not know this vault; `forceDeallocate` is not scoped for it.
+    allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
+    {
+      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.mint(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
 
     // Merkl - Claim incentives accrued by the avatar. `users` is pinned to the avatar Safe so
     // the role can never claim to a third party; `tokens`/`amounts`/`proofs` stay open because

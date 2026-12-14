@@ -267,6 +267,61 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
+  describe("Morpho Vault - KPK USDT Yield (CARRY_TRADE_MANAGER)", () => {
+    const v = morpho.kpkUsdtYield
+
+    it("approves USDT to the vault (from 0 too), not to a stranger", async () => {
+      await expect(erc20().attach(USDT).approve(v, 0n)).toBeAllowed()
+      await expect(
+        erc20().attach(USDT).approve(v, parseUnits("1", 6))
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(USDT).approve(stranger, parseUnits("1", 6))
+      ).toBeForbidden()
+    })
+
+    it("deposits and mints for the avatar only", async () => {
+      await expect(vault(v).deposit(1n, avatar.address)).toBeAllowed()
+      await expect(vault(v).mint(1n, avatar.address)).toBeAllowed()
+      await expect(vault(v).deposit(1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(vault(v).mint(1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("withdraws and redeems to the avatar, from the avatar only", async () => {
+      await expect(
+        vault(v).withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        vault(v).redeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        vault(v).withdraw(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        vault(v).withdraw(1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(vault(v).redeem(1n, stranger, avatar.address)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(vault(v).redeem(1n, avatar.address, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("forbids force deallocate and USDC to this vault", async () => {
+      await expect(
+        vault(v).forceDeallocate(stranger, "0x", 1n, avatar.address)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(
+        erc20().attach(USDC).approve(v, parseUnits("1", 6))
+      ).toBeForbidden()
+    })
+  })
+
   describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
