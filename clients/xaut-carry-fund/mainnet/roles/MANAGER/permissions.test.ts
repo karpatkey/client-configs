@@ -284,4 +284,75 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
       ).toBeForbidden(Status.TargetAddressNotAllowed)
     })
   })
+
+  describe("Morpho Vault - KPK USDT Yield", () => {
+    const usdtYield = morpho.kpkUsdtYield
+
+    it("approves USDT to the vault, including a reset to 0, not to a stranger", async () => {
+      await expect(erc20().attach(USDT).approve(usdtYield, 0n)).toBeAllowed()
+      await expect(
+        erc20().attach(USDT).approve(usdtYield, parseUnits("1", 6))
+      ).toBeAllowed()
+      await expect(
+        erc20().attach(USDT).approve(stranger, parseUnits("1", 6))
+      ).toBeForbidden()
+    })
+
+    it("keeps the USDT approvals to the Gold Spoke and the Aave v3 Pool", async () => {
+      for (const spender of [goldSpoke, contracts.mainnet.aaveV3.poolCoreV3]) {
+        await expect(
+          erc20().attach(USDT).approve(spender, parseUnits("1", 6))
+        ).toBeAllowed()
+      }
+    })
+
+    it("deposits for the avatar only", async () => {
+      await expect(vault(usdtYield).deposit(1n, avatar.address)).toBeAllowed()
+      await expect(vault(usdtYield).deposit(1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("withdraws and redeems to the avatar, from the avatar only", async () => {
+      await expect(
+        vault(usdtYield).withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        vault(usdtYield).redeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        vault(usdtYield).withdraw(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        vault(usdtYield).withdraw(1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        vault(usdtYield).redeem(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        vault(usdtYield).redeem(1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("force deallocates on behalf of the avatar only", async () => {
+      await expect(
+        vault(usdtYield).forceDeallocate(stranger, "0x", 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        vault(usdtYield).forceDeallocate(stranger, "0x", 1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+
+    it("forbids mint and the other USDT vaults", async () => {
+      await expect(vault(usdtYield).mint(1n, avatar.address)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      for (const other of [morpho.kpkUsdtPrimeV1, morpho.kpkUsdtPrimeV2]) {
+        await expect(vault(other).deposit(1n, avatar.address)).toBeForbidden(
+          Status.TargetAddressNotAllowed
+        )
+        await expect(erc20().attach(USDT).approve(other, 1n)).toBeForbidden()
+      }
+    })
+  })
 })
