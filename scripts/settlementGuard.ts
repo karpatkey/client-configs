@@ -152,6 +152,7 @@ const loadInstance = async (client: string, instance: string) => {
     avatar: string
     shares: string
     settlementGuard?: unknown
+    settlementGuards?: unknown[]
   }
   return {
     file,
@@ -160,7 +161,36 @@ const loadInstance = async (client: string, instance: string) => {
     avatar: getAddress(parameters.avatar),
     shares: getAddress(parameters.shares),
     guard: parameters.settlementGuard,
+    // Multi-asset instances: one band per asset, one shared call budget
+    guards: parameters.settlementGuards,
   }
+}
+
+/** Refuses per-asset band reads, which this script does not parse; true when it refused. */
+const refuseMultiAsset = (
+  inst: { guards?: unknown[] },
+  where: string,
+  command: string
+) => {
+  if (inst.guards === undefined) return false
+  console.log(
+    `\n${where} has one band per asset (settlementGuards); \`${command}\` reads a single band and does not support it. Check the bands against the role's permissions test and the live ScopeFunction instead.`
+  )
+  return true
+}
+
+/** The call budget shared by every entry of settlementGuards (one allowance key). */
+const sharedCallAllowance = (guards: unknown[], where: string) => {
+  const all = guards.map((g, i) =>
+    validateSettlementGuard(g, `${where} [${i}]`)
+  )
+  const first = all[0]
+  if (first === undefined)
+    throw new Error(`${where}: settlementGuards is empty`)
+  const budget = JSON.stringify(first.callAllowance)
+  if (all.some((g) => JSON.stringify(g.callAllowance) !== budget))
+    throw new Error(`${where}: settlementGuards disagree on callAllowance`)
+  return first.callAllowance
 }
 
 const loadPin = async (client: string, role: string) => {
@@ -600,6 +630,8 @@ const suggest = async (args: {
 }) => {
   const role = resolveRole(args.client)
   const inst = await loadInstance(args.client, args.instance)
+  if (refuseMultiAsset(inst, `${args.client} ${args.instance}`, "suggest"))
+    return
   const pin = await loadPin(args.client, role)
   const toBps = (p: number, name: string, max: number) => {
     const b = Math.round(p * 100)
@@ -758,6 +790,7 @@ const check = async (args: {
     `${args.client} ${args.instance} (${role}) — roles mod ${rolesMod}`
   )
   await approvedVsPin(inst.shares, pin)
+  if (refuseMultiAsset(inst, `${args.client} ${args.instance}`, "check")) return
 
   if (inst.guard === undefined) {
     console.log(
@@ -972,12 +1005,12 @@ const allowanceTx = async (args: { client: string; instance: string }) => {
   resolveRole(args.client)
   const inst = await loadInstance(args.client, args.instance)
   const rolesMod = inst.rolesMod
-  const g = validateSettlementGuard(
-    inst.guard,
-    `${args.client} ${args.instance}`
-  )
+  const where = `${args.client} ${args.instance}`
+  const w =
+    inst.guards !== undefined
+      ? sharedCallAllowance(inst.guards, where)
+      : validateSettlementGuard(inst.guard, where).callAllowance
   await assertOwner(rolesMod, inst.avatar)
-  const w = g.callAllowance
   const current = await readAllowance(rolesMod)
   console.log(
     `setAllowance("processRequests-calls") on ${rolesMod}, signed by ${inst.avatar}`
