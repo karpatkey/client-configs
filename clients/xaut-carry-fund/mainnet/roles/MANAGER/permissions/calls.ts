@@ -74,11 +74,15 @@ export default (parameters: Parameters) =>
     },
 
     // Morpho Vault - KPK USDT Yield (VaultV2, not yet in DeFi-Kit): the scope DeFi-Kit's
-    // morphoVaults.deposit gives kpk USDC Yield v2, with USDT. Approve to the vault, deposit for
+    // morphoVaults.deposit gives kpk USDC Yield v2, with USDT. Approve to the vault, deposit and mint for
     // the avatar, withdraw / redeem with receiver and owner pinned to the avatar Safe.
     allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
     {
       ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.mint(undefined, c.avatar),
       targetAddress: morpho.kpkUsdtYield,
     },
     {

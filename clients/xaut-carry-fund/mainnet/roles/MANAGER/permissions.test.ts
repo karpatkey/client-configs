@@ -306,9 +306,13 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
       }
     })
 
-    it("deposits for the avatar only", async () => {
+    it("deposits and mints for the avatar only", async () => {
       await expect(vault(usdtYield).deposit(1n, avatar.address)).toBeAllowed()
+      await expect(vault(usdtYield).mint(1n, avatar.address)).toBeAllowed()
       await expect(vault(usdtYield).deposit(1n, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(vault(usdtYield).mint(1n, stranger)).toBeForbidden(
         Status.ParameterNotAllowed
       )
     })
@@ -343,10 +347,7 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
       ).toBeForbidden(Status.ParameterNotAllowed)
     })
 
-    it("forbids mint and the other USDT vaults", async () => {
-      await expect(vault(usdtYield).mint(1n, avatar.address)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
+    it("forbids the other USDT vaults", async () => {
       for (const other of [morpho.kpkUsdtPrimeV1, morpho.kpkUsdtPrimeV2]) {
         await expect(vault(other).deposit(1n, avatar.address)).toBeForbidden(
           Status.TargetAddressNotAllowed
