@@ -13,6 +13,7 @@ import { WETH } from "@/addresses/eth"
 // main_prod: same `shares` as manager_prod, and only `shares` is used by the policy; the bands
 // and budget below are test fixtures.
 import { parameters } from "../../instances/main_prod"
+import * as managerProd from "../../instances/manager_prod"
 import allowedCalls, { settlementAssets } from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
 
@@ -183,5 +184,29 @@ describe("usd-alpha-fund REQUESTS - OIV settlement guard per asset", () => {
       )
       expect(withBudget(undefined)).toThrow(/callAllowance/)
     })
+  })
+})
+
+describe("usd-alpha-fund manager_prod instance", () => {
+  // The guard only protects settlement if it is applied to the modifier the Manager Safe uses.
+  it("targets the Roles modifier enabled on the Manager Safe, owned by it", async () => {
+    const provider = getProvider()
+    const { avatar } = managerProd.parameters
+    const safe = new Contract(
+      avatar,
+      ["function isModuleEnabled(address) view returns (bool)"],
+      provider
+    )
+    const mod = new Contract(
+      managerProd.rolesMod,
+      ["function owner() view returns (address)"],
+      provider
+    )
+    expect(
+      await safe.getFunction("isModuleEnabled")(managerProd.rolesMod)
+    ).toBe(true)
+    expect((await mod.getFunction("owner")()).toLowerCase()).toBe(
+      avatar.toLowerCase()
+    )
   })
 })

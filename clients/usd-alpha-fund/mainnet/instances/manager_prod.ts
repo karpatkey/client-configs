@@ -1,7 +1,10 @@
 import { USDC, USDT } from "@/addresses/eth"
 import { Parameters } from "../parameters"
 
-export const rolesMod = "0x733D15743659f9F70a2aa031a0Ec566d62Fd470F"
+// Live Manager Roles Modifier (v2.1.0), the only module enabled on the Manager Safe. The v2.1.1
+// redeploy 0x733D15743659f9F70a2aa031a0Ec566d62Fd470F is not enabled; point here at it only in
+// the batch that switches the Manager Safe over, with the guard applied to it first.
+export const rolesMod = "0x988A15711CCDF16C06010bb41AaEBF39e407cD7F"
 export const chainId = 1
 
 // OIV settlement guard call budget, shared by both settlement assets (one allowance key): burst 5,

@@ -8,7 +8,7 @@ description: >
   kUSD", "re-centre the band", "the settlement bot reverts with
   ConditionViolation", "change the processRequests call limit", "check the guard
   on XAUt", or to build the Manager Safe payload for any of that — for funds in
-  this repo (usd-alpha, eth-alpha, xaut-carry, wbtc-carry) or, exceptionally,
+  this repo (usd-alpha, eth-alpha-v2, xaut-carry, wbtc-carry) or, exceptionally,
   for a fund truly outside it.
 ---
 
@@ -118,8 +118,15 @@ Be honest with ops about what this does and doesn't bound:
 | Tooling                              | `scripts/settlementGuard.ts` (`yarn tsx scripts/settlementGuard.ts …`)                          |
 | Tests                                | `clients/<fund>/mainnet/roles/<ROLE>/permissions.test.ts`                                       |
 
-Funds and roles: `usd-alpha-fund` / `eth-alpha-fund` → `REQUESTS`;
-`xaut-carry-fund` / `wbtc-carry-fund` → `APPROVER`.
+Funds and roles: `usd-alpha-fund` → `REQUESTS`; `eth-alpha-fund-v2` /
+`xaut-carry-fund` / `wbtc-carry-fund` → `APPROVER`. ETH Alpha v1
+(`eth-alpha-fund`) is winding down and carries no guard.
+
+Multi-asset funds (`usd-alpha-fund`, `eth-alpha-fund-v2`) set `settlementGuards`
+(one band per asset, one shared `callAllowance`) instead of `settlementGuard`.
+`policy-tx` and `allowance-tx` support both; `suggest` and `check` read a single
+band and refuse a multi-asset instance, so check those bands against the role's
+`permissions.test.ts` and the live `ScopeFunction`.
 
 ## Commands
 
@@ -206,26 +213,26 @@ follows the chain").
 no new `setAllowance`. **Budget only**: edit `callAllowance`, then
 `allowance-tx`, 4–7.
 
-### Alpha switch window (usd-alpha / eth-alpha)
+### USD Alpha manager modifier
 
-In production the guard goes on the **new** v2.1.1 manager mods only (the
-`manager_prod` instance files point at them); the old v2.1.0 mods stop being used once the manager-mod
-switch (`enableModule(new)` / `disableModule(old)` on the Manager Safe) executes,
-so they are not guarded. Ship the guard and the switch **in the same Manager Safe
-batch**, guard calls first — never the switch alone, so the bot never settles
-through an unguarded new mod. Caveat: a rollback that re-enables an old mod would
-restore an unguarded settlement path — guard it first if that ever happens. The
-Main Roles Modifier switch (via the Security Council) does not touch the
-settlement role.
+The guard goes on the **live** manager modifier, the one enabled on the Manager
+Safe: `usd-alpha-fund` `manager_prod` points at the v2.1.0 modifier
+`0x988A15711CCDF16C06010bb41AaEBF39e407cD7F`. The v2.1.1 redeploy
+`0x733D15743659f9F70a2aa031a0Ec566d62Fd470F` is deployed but not enabled. If the
+Manager Safe ever switches to it (`enableModule(new)` / `disableModule(old)`),
+apply the guard and its `setAllowance` to the new modifier **in the same batch**,
+guard calls first, and repoint the instance file in the same PR; never ship the
+switch alone. A rollback that re-enables an unguarded modifier restores an
+unguarded settlement path: guard it first. ETH Alpha v2 settles through
+`eth-alpha-fund-v2` `APPROVER` on its own v2.1.1 manager modifier, already
+guarded.
 
 ### Stage
 
 `--instance manager_stage` works end to end for **usd-alpha** (guard + budget).
 Its stage modifier is still a v2.1.0 proxy (not redeployed); the guard works the
 same there, but it carries the v2.1.0 caveats of the redeploy work.
-**eth-alpha stage is excluded**: on-chain it settles through an unscoped
-`PROCESS_SUBSCRIPTIONS_AGENT` role, not the repo's `REQUESTS`, so its instance has
-no `settlementGuard` and compiling it throws. Reconcile that modifier first.
+ETH Alpha has no stage guard: v1 is winding down and v2 has no stage instance.
 The stage bot is a different member than prod (`members.ts` is shared; `yarn apply`
 never sets members).
 
