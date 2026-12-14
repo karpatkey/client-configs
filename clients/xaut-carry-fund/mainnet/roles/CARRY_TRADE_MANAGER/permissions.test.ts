@@ -267,6 +267,85 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
+  describe("Morpho Blue: XAUt / USDT market (77%)", () => {
+    const morphoBlue = contracts.mainnet.morpho.morphoBlue
+    const blue = () => kit.asMember.morpho.morphoBlue
+    // 0xb7843fe78e7e7fd3106a1b939645367967d1f986c2e45edb8932ad1896450877
+    const market = {
+      loanToken: USDT,
+      collateralToken: XAUt,
+      oracle: "0xc7d1FE3fBe90e8f755250CA3Ce4d2aE50873d9dc",
+      irm: morpho.adaptativeCurveIrm,
+      lltv: "770000000000000000",
+    }
+
+    it("approves XAUt and USDT to Morpho Blue (from 0 too), not to a stranger", async () => {
+      for (const token of [XAUt, USDT]) {
+        await expect(
+          erc20().attach(token).approve(morphoBlue, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(morphoBlue, parseUnits("1", 6))
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(stranger, parseUnits("1", 6))
+        ).toBeForbidden()
+      }
+    })
+
+    it("supplies and withdraws XAUt collateral, borrows and repays USDT, avatar only", async () => {
+      await expect(
+        blue().supplyCollateral(market, 1n, avatar.address, "0x")
+      ).toBeAllowed()
+      await expect(
+        blue().borrow(market, 1n, 0n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        blue().repay(market, 1n, 0n, avatar.address, "0x")
+      ).toBeAllowed()
+      await expect(
+        blue().withdrawCollateral(market, 1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("forbids a third-party onBehalf / receiver, callback data and the supply side", async () => {
+      await expect(
+        blue().supplyCollateral(market, 1n, stranger, "0x")
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().borrow(market, 1n, 0n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().borrow(market, 1n, 0n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().withdrawCollateral(market, 1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().withdrawCollateral(market, 1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        blue().repay(market, 1n, 0n, avatar.address, "0x01")
+      ).toBeForbidden()
+      await expect(
+        blue().supply(market, 1n, 0n, avatar.address, "0x")
+      ).toBeForbidden()
+    })
+
+    it("forbids any other market (LLTV 94.5%, other loan or collateral token, other oracle)", async () => {
+      for (const m of [
+        { ...market, lltv: "945000000000000000" },
+        { ...market, loanToken: USDC },
+        { ...market, collateralToken: USDC },
+        { ...market, oracle: morpho.oracleWbtcUsdt },
+      ]) {
+        await expect(
+          blue().borrow(m, 1n, 0n, avatar.address, avatar.address)
+        ).toBeForbidden()
+      }
+    })
+  })
+
   describe("Morpho Vault - KPK USDT Yield (CARRY_TRADE_MANAGER)", () => {
     const v = morpho.kpkUsdtYield
 
