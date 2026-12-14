@@ -56,7 +56,7 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     await applyPermissions({ allowedActions, allowedCalls }, parameters)
   })
 
-  describe("Aave v4 Gold Spoke: XAUt collateral, USDC debt", () => {
+  describe("Aave v4 Gold Spoke: XAUt collateral, USDC / USDT debt", () => {
     it("approves XAUt to the Spoke, including a reset to 0, not to a stranger", async () => {
       await expect(
         erc20().attach(XAUt).approve(goldSpokeAddress, 0n)
@@ -98,43 +98,44 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       ).toBeForbidden(fail)
     })
 
-    it("approves USDC to the Spoke, including a reset to 0, not to a stranger", async () => {
-      await expect(
-        erc20().attach(USDC).approve(goldSpokeAddress, 0n)
-      ).toBeAllowed()
-      await expect(
-        erc20().attach(USDC).approve(goldSpokeAddress, parseUnits("1", 6))
-      ).toBeAllowed()
-      await expect(erc20().attach(USDC).approve(stranger, 1n)).toBeForbidden()
+    it("approves USDC and USDT to the Spoke, including a reset to 0, not to a stranger", async () => {
+      for (const token of [USDC, USDT]) {
+        await expect(
+          erc20().attach(token).approve(goldSpokeAddress, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(goldSpokeAddress, parseUnits("1", 6))
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(stranger, 1n)
+        ).toBeForbidden()
+      }
     })
 
-    it("does not approve USDT or USDG to the Spoke", async () => {
-      await expect(
-        erc20().attach(USDT).approve(goldSpokeAddress, 0n)
-      ).toBeForbidden()
-      await expect(
-        erc20().attach(USDT).approve(goldSpokeAddress, 1n)
-      ).toBeForbidden()
+    it("does not approve USDG to the Spoke", async () => {
       await expect(
         erc20().attach(USDG).approve(goldSpokeAddress, 1n)
       ).toBeForbidden()
     })
 
-    it("borrows and repays USDC (1) for the avatar", async () => {
-      const id = reserve.usdcCore
-      await expect(spoke().borrow(id, 1n, avatar.address)).toBeAllowed()
-      await expect(spoke().repay(id, 1n, avatar.address)).toBeAllowed()
-      await expect(spoke().repay(id, MaxUint256, avatar.address)).toBeAllowed()
-      await expect(spoke().borrow(id, 1n, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-      await expect(spoke().repay(id, 1n, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
+    it("borrows and repays USDC (1) and USDT (7) for the avatar", async () => {
+      for (const id of [reserve.usdcCore, reserve.usdtCore]) {
+        await expect(spoke().borrow(id, 1n, avatar.address)).toBeAllowed()
+        await expect(spoke().repay(id, 1n, avatar.address)).toBeAllowed()
+        await expect(
+          spoke().repay(id, MaxUint256, avatar.address)
+        ).toBeAllowed()
+        await expect(spoke().borrow(id, 1n, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(spoke().repay(id, 1n, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+      }
     })
 
-    it("does not borrow or repay any other reserve (USDT 7, USDG 3, XAUt, other stablecoins)", async () => {
-      for (const id of [reserve.xautCore, 2, 3, 4, 5, 6, reserve.usdtCore]) {
+    it("does not borrow or repay any other reserve (USDG 3, XAUt, other stablecoins)", async () => {
+      for (const id of [reserve.xautCore, 2, 3, 4, 5, 6]) {
         await expect(spoke().borrow(id, 1n, avatar.address)).toBeForbidden()
         await expect(spoke().repay(id, 1n, avatar.address)).toBeForbidden()
       }
@@ -266,15 +267,15 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("CowSwap: XAUt <-> USDC only", () => {
+  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
     })
 
-    it("does not swap USDC <-> USDT (no USDT debt on the CTM; MANAGER keeps it)", async () => {
-      await expect(cowOrder(USDC, USDT)).toBeForbidden()
-      await expect(cowOrder(USDT, USDC)).toBeForbidden()
+    it("swaps USDC and USDT both ways", async () => {
+      await expect(cowOrder(USDC, USDT)).toBeAllowed()
+      await expect(cowOrder(USDT, USDC)).toBeAllowed()
     })
 
     it("does not swap XAUt against USDT, nor anything involving USDG", async () => {
@@ -287,6 +288,7 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     it("does not swap to a receiver other than the avatar", async () => {
       await expect(cowOrder(XAUt, USDC, "sell", stranger)).toBeForbidden()
       await expect(cowOrder(USDC, XAUt, "sell", stranger)).toBeForbidden()
+      await expect(cowOrder(USDT, USDC, "sell", stranger)).toBeForbidden()
     })
   })
 
@@ -345,32 +347,39 @@ describe("xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("Aave v3 Core: USDC debt", () => {
-    it("approves USDC to the Pool, including a reset to 0", async () => {
-      await expect(erc20().attach(USDC).approve(poolCoreV3, 0n)).toBeAllowed()
-      await expect(
-        erc20().attach(USDC).approve(poolCoreV3, parseUnits("1", 6))
-      ).toBeAllowed()
+  describe("Aave v3 Core: USDC and USDT debt", () => {
+    it("approves USDC and USDT to the Pool, including a reset to 0", async () => {
+      for (const token of [USDC, USDT]) {
+        await expect(
+          erc20().attach(token).approve(poolCoreV3, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(poolCoreV3, parseUnits("1", 6))
+        ).toBeAllowed()
+      }
     })
 
-    it("borrows and repays USDC for the avatar only", async () => {
-      await expect(pool().borrow(USDC, 1n, 2, 0, avatar.address)).toBeAllowed()
-      await expect(pool().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
-      await expect(pool().borrow(USDC, 1n, 2, 0, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-      await expect(pool().repay(USDC, 1n, 2, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
+    it("borrows and repays USDC and USDT for the avatar only", async () => {
+      for (const token of [USDC, USDT]) {
+        await expect(
+          pool().borrow(token, 1n, 2, 0, avatar.address)
+        ).toBeAllowed()
+        await expect(pool().repay(token, 1n, 2, avatar.address)).toBeAllowed()
+        await expect(pool().borrow(token, 1n, 2, 0, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(pool().repay(token, 1n, 2, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+      }
     })
 
-    it("does not borrow USDT or USDG (same borrow asset as MANAGER)", async () => {
-      await expect(
-        pool().borrow(USDT, 1n, 2, 0, avatar.address)
-      ).toBeForbidden()
-      await expect(
-        pool().borrow(USDG, 1n, 2, 0, avatar.address)
-      ).toBeForbidden()
+    it("does not borrow USDG or XAUt (same borrow assets as MANAGER)", async () => {
+      for (const token of [USDG, XAUt]) {
+        await expect(
+          pool().borrow(token, 1n, 2, 0, avatar.address)
+        ).toBeForbidden()
+      }
     })
 
     it("does not supply or withdraw USDC on the Pool", async () => {

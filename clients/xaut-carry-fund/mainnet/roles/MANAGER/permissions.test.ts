@@ -151,6 +151,45 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
     })
   })
 
+  describe("Aave v3 Core: USDC and USDT debt", () => {
+    const pool = () => kit.asMember.aaveV3.poolCoreV3
+    const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+
+    it("approves USDC and USDT to the Pool, including a reset to 0", async () => {
+      for (const token of [USDC, USDT]) {
+        await expect(
+          erc20().attach(token).approve(poolCoreV3, 0n)
+        ).toBeAllowed()
+        await expect(
+          erc20().attach(token).approve(poolCoreV3, parseUnits("1", 6))
+        ).toBeAllowed()
+      }
+    })
+
+    it("borrows and repays USDC and USDT for the avatar only", async () => {
+      for (const token of [USDC, USDT]) {
+        await expect(
+          pool().borrow(token, 1n, 2, 0, avatar.address)
+        ).toBeAllowed()
+        await expect(pool().repay(token, 1n, 2, avatar.address)).toBeAllowed()
+        await expect(pool().borrow(token, 1n, 2, 0, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(pool().repay(token, 1n, 2, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+      }
+    })
+
+    it("does not borrow USDG, XAUt or any other asset", async () => {
+      for (const token of [USDG, XAUt]) {
+        await expect(
+          pool().borrow(token, 1n, 2, 0, avatar.address)
+        ).toBeForbidden()
+      }
+    })
+  })
+
   describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()

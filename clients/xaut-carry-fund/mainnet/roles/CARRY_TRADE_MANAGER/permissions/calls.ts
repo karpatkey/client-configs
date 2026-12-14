@@ -1,6 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { morpho, USDC, XAUt } from "@/addresses/eth"
+import { morpho, USDC, USDT, XAUt } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -10,9 +10,10 @@ import { Parameters } from "../../../parameters"
 const goldSpoke = contracts.mainnet.aaveV4.goldSpoke
 const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
 
-// Gold Spoke debt the manager may take: USDC only (reserve 1, Core Hub). Sisyphos, 10 Dec: borrow
-// USDC only on both venues. MANAGER keeps USDC (1) and USDT (7).
-const goldDebt = reserve.usdcCore
+// Gold Spoke debt the manager may take: USDC (1) and USDT (7), both on the Core Hub, same as
+// MANAGER. USDT added for the switch from USDC to USDT borrowing (14 Dec); USDC stays while the
+// position moves over.
+const goldDebt = c.or(reserve.usdcCore, reserve.usdtCore)
 
 // The USDC vaults the carry-trade manager deposits into and withdraws from. The KPK-curated YO
 // Ecosystem Vault is not here (out of scope for this role; MANAGER keeps it).
@@ -20,12 +21,11 @@ const usdcVaults = [morpho.kpkUsdcYieldV2, morpho.kpkUsdcYieldRWA]
 
 // The kpk-agents carry-trade manager for this fund, on its own signer (Sub Roles modifier,
 // calling through MANAGER on the Exec modifier). It runs the whole loop on both venues, always
-// for the avatar: XAUt collateral (supply, enable as collateral, withdraw), USDC debt on Aave
-// v3 Core (borrow / repay, in `_actions.ts`) and USDC debt on the Aave v4 Gold Spoke
+// for the avatar: XAUt collateral (supply, enable as collateral, withdraw), USDC and USDT debt
+// on Aave v3 Core (borrow / repay, in `_actions.ts`) and on the Aave v4 Gold Spoke
 // (borrow / repay), the borrowed USDC deposited into and withdrawn from kpk USDC Yield v2 and
-// kpk USDC Yield RWA, the CoW XAUt <-> USDC swap and the Merkl claim. No USDC <-> USDT swap
-// (no USDT debt on this role; MANAGER keeps it).
-// Debt is USDC only on both venues (MANAGER also has USDT on the Gold Spoke). Not scoped:
+// kpk USDC Yield RWA, the CoW XAUt <-> USDC and USDC <-> USDT swaps and the Merkl claim.
+// Not scoped:
 // the eMode switch (MANAGER sets category 43), USDC supply on Aave, the Gold Spoke user refresh
 // calls (the Spoke refreshes both inside borrow, withdraw and setUsingAsCollateral; MANAGER keeps
 // them), position managers, multicall, permitReserve, liquidationCall, `redeem` / `mint` /
@@ -35,17 +35,17 @@ export default (parameters: Parameters) =>
     // Aave v3 Core Market - XAUt collateral: supply for the avatar, enable as collateral (only
     // ever `true`), withdraw to the avatar. The Pool pulls XAUt on supply, hence the approval.
     // Hand-scoped rather than defi-kit's aave_v3.deposit, which would also let the role disable
-    // XAUt as collateral and claim rewards. The USDC debt (borrow, repay and the USDC approval to
-    // the Pool) is in `_actions.ts`.
+    // XAUt as collateral and claim rewards. The USDC and USDT debt (borrow, repay and the
+    // approvals to the Pool) is in `_actions.ts`.
     // XAUt is also approved to the Aave v4 Gold Spoke, which pulls it on supply.
     allowErc20Approve([XAUt], [poolCoreV3, goldSpoke]),
     allow.mainnet.aaveV3.poolCoreV3.setUserUseReserveAsCollateral(XAUt, true),
     allow.mainnet.aaveV3.poolCoreV3.supply(XAUt, undefined, c.avatar),
     allow.mainnet.aaveV3.poolCoreV3.withdraw(XAUt, undefined, c.avatar),
 
-    // Aave v4 Gold Spoke - The Spoke pulls USDC on repay, hence its approval (spender = the Spoke
-    // only; amount open so a reset to 0 works).
-    allowErc20Approve([USDC], [goldSpoke]),
+    // Aave v4 Gold Spoke - The Spoke pulls USDC and USDT on repay, hence the approvals (spender =
+    // the Spoke only; amount open so a reset to 0, which USDT needs, works).
+    allowErc20Approve([USDC, USDT], [goldSpoke]),
 
     // Aave v4 Gold Spoke - XAUt as collateral only (reserve 0, Core Hub), onBehalfOf pinned to
     // the avatar Safe. Enable as collateral only ever `true`.
@@ -65,8 +65,8 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
 
-    // Aave v4 Gold Spoke - Borrow / repay USDC (1) only, for the avatar. No stablecoin can be
-    // supplied and no other reserve (incl. XAUt and USDT) can be borrowed.
+    // Aave v4 Gold Spoke - Borrow / repay USDC (1) and USDT (7) only, for the avatar. No
+    // stablecoin can be supplied and no other reserve (incl. XAUt) can be borrowed.
     allow.mainnet.aaveV4.goldSpoke.borrow(goldDebt, undefined, c.avatar),
     allow.mainnet.aaveV4.goldSpoke.repay(goldDebt, undefined, c.avatar),
 
