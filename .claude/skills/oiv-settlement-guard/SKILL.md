@@ -8,7 +8,7 @@ description: >
   kUSD", "re-centre the band", "the settlement bot reverts with
   ConditionViolation", "change the processRequests call limit", "check the guard
   on XAUt", or to build the Manager Safe payload for any of that — for funds in
-  this repo (usd-alpha, eth-alpha-v2, xaut-carry, wbtc-carry) or, exceptionally,
+  this repo (usd-alpha, eth-alpha-v2, xaut-carry, wbtc-carry, cbbtc-carry) or, exceptionally,
   for a fund truly outside it.
 ---
 
@@ -119,7 +119,7 @@ Be honest with ops about what this does and doesn't bound:
 | Tests                                | `clients/<fund>/mainnet/roles/<ROLE>/permissions.test.ts`                                       |
 
 Funds and roles: `usd-alpha-fund` → `REQUESTS`; `eth-alpha-fund-v2` /
-`xaut-carry-fund` / `wbtc-carry-fund` → `APPROVER`. ETH Alpha v1
+`xaut-carry-fund` / `wbtc-carry-fund` / `cbbtc-carry-fund` → `APPROVER`. ETH Alpha v1
 (`eth-alpha-fund`) is winding down and carries no guard.
 
 Multi-asset funds (`usd-alpha-fund`, `eth-alpha-fund-v2`) set `settlementGuards`

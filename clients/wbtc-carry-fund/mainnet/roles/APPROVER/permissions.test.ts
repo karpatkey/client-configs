@@ -9,12 +9,15 @@ import {
   SettlementGuard,
   TODO_OPS,
 } from "@/helpers"
-import { cbBTC, XAUt } from "@/addresses/eth"
+import { cbBTC, USDC, XAUt } from "@/addresses/eth"
 // main_prod: same `shares` as manager_prod, and only `shares` is used by the policy; the band
 // and budget below are test fixtures.
 import { parameters } from "../../instances/main_prod"
 import allowedCalls, { settlementAssets } from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
+
+// Not the fund's shares contract
+const stranger = "0x000000000000000000000000000000000000dEaD"
 
 // Test fixtures only, never recommendations: the band is derived from the fork's last
 // settled prices and the budget is the smallest one that lets a single call through.
@@ -96,9 +99,22 @@ describe("wbtc-carry-fund APPROVER - OIV settlement guard", () => {
       )
   })
 
-  it("forbids an asset outside the pin, cbBTC included", async () => {
+  it("forbids an asset outside the pin", async () => {
     await expect(settle(XAUt, min)).toBeForbidden()
-    await expect(settle(cbBTC, min)).toBeForbidden()
+  })
+
+  it("forbids any other asset, cbBTC included", async () => {
+    for (const asset of [cbBTC, USDC])
+      await expect(settle(asset, min)).toBeForbidden()
+  })
+
+  it("only calls the fund's shares contract", async () => {
+    for (const asset of settlementAssets)
+      await expect(
+        kit.asMember.oiv.shares
+          .attach(stranger)
+          .processRequests([], [], asset, min)
+      ).toBeForbidden()
   })
 
   it("forbids any call when the call budget is empty", async () => {
