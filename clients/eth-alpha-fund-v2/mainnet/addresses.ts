@@ -6,7 +6,7 @@
 // Main Spoke 0x94e7A5dCbE816e498b89aB752661904E2F56c485, all on the Core Hub
 // 0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9
 export const aaveV4MainReserve = {
-  wethCore: 0, // WETH - CF 84%, borrowable (not scoped for borrow: no ETH debt in PUR 1)
+  wethCore: 0, // WETH - CF 84%, borrowable (borrow / repay only since PUR 3, never supplied)
   wstethCore: 1, // wstETH - CF 82%, collateral only
   weethCore: 2, // weETH - CF 81%, collateral only
   usdcCore: 7, // USDC - borrowable
