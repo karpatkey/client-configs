@@ -14,6 +14,7 @@ import {
   USDT,
   WBTC,
   WETH,
+  yo,
 } from "@/addresses/eth"
 import { aaveV4BluechipReserve } from "../../addresses"
 import { parameters } from "../../instances/sub_prod"
@@ -256,6 +257,26 @@ describe("cbbtc-carry-fund mainnet EXIT", () => {
       await expect(
         vault(stranger).withdraw(1n, avatar.address, avatar.address)
       ).toBeForbidden(Status.TargetAddressNotAllowed)
+    })
+  })
+
+  describe("yoUSD Edge (YO Protocol, USDC): not granted to EXIT", () => {
+    // The Edge exit (requestRedeem) is signed by CARRY_TRADE_MANAGER (decision 30 Nov 2026)
+    const edge = () => kit.asMember.yo.edgeVault.attach(yo.usdEdge)
+
+    it("cannot call the vault at all", async () => {
+      await expect(
+        edge().requestRedeem(1n, avatar.address, avatar.address)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(
+        edge().redeem(1n, avatar.address, avatar.address)
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(edge().deposit(1n, avatar.address)).toBeForbidden(
+        Status.TargetAddressNotAllowed
+      )
+      await expect(
+        erc20().attach(USDC).approve(yo.usdEdge, parseUnits("1", 6))
+      ).toBeForbidden()
     })
   })
 })

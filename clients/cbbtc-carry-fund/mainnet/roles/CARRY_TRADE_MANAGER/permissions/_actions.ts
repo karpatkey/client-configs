@@ -6,10 +6,26 @@ export default [
   // pinned): the debt leg when the fund runs on Aave v3 Core instead of the v4 Core Hub lines
   allowAction.aave_v3.borrow({ market: "Core", targets: ["USDC"] }),
 
+  // Spark (venue_kind: spark) - Borrow/repay USDC for the avatar (onBehalfOf pinned), with the
+  // USDC approval for the repay. No USDS or USDT. The cbBTC collateral legs are hand-scoped in
+  // calls.ts. MANAGER already holds the same borrow.
+  allowAction.spark.borrow({ targets: ["USDC"] }),
+
   // CowSwap - USDG <-> USDC both ways (sell and buy orders): USDG borrowed on the Aave v4 Core
   // Hub line is sold for USDC before it goes into the vaults, and USDC is swapped back to USDG
   // to repay. Same scope as HF_KEEPER.
   allowAction.cowswap.swap({ sell: [USDC, USDG], buy: [USDC, USDG] }),
+
+  // Morpho Blue (venue_kind: morpho_market) - the USDC/cbBTC (86%) market, pinned by id:
+  // supplyCollateral, withdrawCollateral, borrow and repay, with onBehalf and receiver fixed to
+  // the avatar and empty callback data, plus the cbBTC / USDC approvals to Morpho Blue. No other
+  // market. MANAGER already holds the same market.
+  // - USDC/cbBTC (86%) - id: 0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64
+  allowAction.morphoMarkets.borrow({
+    targets: [
+      "0x64d65c9a2d91c36d56fbc42d69e979335320169b3df63bf92789e2c8883fcc64",
+    ],
+  }),
 
   // Morpho Vaults - kpk USDC Yield v2 and the KPK-curated YO Ecosystem Vault (USDC)
   allowAction.morphoVaults.deposit({

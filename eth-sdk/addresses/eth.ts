@@ -135,6 +135,7 @@ export const wstETH = "0x7f39C581F595B53c5cb19bD0b3f8dA6c935E2Ca0"
 export const XAUt = "0x68749665FF8D2d112Fa859AA293F07A622782F38"
 export const x3CRV = "0x6c3F90f043a72FA612cbac8115EE7e52BDe6E490"
 export const wstUSR = "0x1202F5C7b4B9E47a1A484E8B270be34dbbC75055"
+export const YB = "0x01791F726B4103694969820be083196cC7c045fF" // YieldBasis governance / gauge emissions token
 
 // Protocols
 export const aaveV3 = {
@@ -309,6 +310,8 @@ export const kpk = {
 export const kyberswap = {
   metaAggregationRouterV2: "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5",
   aggregatorExecutorV3: "0x63242A4Ea82847b20E506b63B0e2e2eFF0CC6cB0",
+  // Executor used as callTarget by every MetaAggregationRouterV2.swap route sampled on 2026-11-16 (187/187)
+  executor: "0x8F10B468b06c6FD214B65F87778827F7D113f996",
   feeReceiver: "0x55602F3057be52BFB6F98fFE799CFDec58Af5130",
 } as const
 
@@ -354,12 +357,19 @@ export const morpho = {
   kpkEurcYieldV2: "0xa877D5bb0274dcCbA8556154A30E1Ca4021a275f", // kpk EURC Yield v2
   kpkUsdtPrimeV1: "0xdaD4e51d64c3B65A9d27aD9F3185B09449712065", // kpk USDT Prime v1
   kpkUsdtPrimeV2: "0x870F0BF29A25A40E7CC087cD5C53e70C11F2C8A8", // kpk USDT Prime v2
+  kpkUsdtYield: "0x9812763d1a606bb8c1d5AFF439B2Bf2bf6C7f00a", // KPK USDT Yield (VaultV2)
   kpkYoEcosystem: "0x355A1c6A3f1946d4DbD7cE932492925AB9F261a7", // kpk YO Ecosystem Vault (VaultV2)
 
   // Oracles
   oracleEthplusUsdc: "0x83Fb5ff55eAA528F0C0f95c3f270b85E5d094756",
   oracleRlpUsdc: "0x19018450A02bC5c1994eaD517498311f64B2626a",
   oracleWstEthUsdc: "0x48F7E36EB6B826B2dF4B2E630B62Cd25e89E40e2",
+  // wstETH/ETH then ETH/USD feeds; Morpho Blue wstETH/USDC (86%) market
+  // 0x7e585a933ffe8443c371b4f8cfeb4430f5f6a14c2f32a898c26662c67a1cb8b8
+  oracleWstEthUsdcV2: "0xe087AD7FE989cF63F8383579D160a20Ee7e69F9F",
+  // weETH/ETH then ETH/USD feeds; Morpho Blue weETH/USDC (86%) market
+  // 0x85252bb8485c99bba46fe149c7dd2aad83672640f53c630890673cf1848ba16e
+  oracleWeEthUsdc: "0xa3A7A3ceFee206f9d7Fe00eC3C83324ED4228411",
   oracleWbtcUsdc: "0xDddd770BADd886dF3864029e4B377B5F6a2B6b83",
   oracleCbBtcUsdc: "0xA6D6950c9F177F1De7f7757FB33539e3Ec60182a",
   oracleWstEthWeth: "0xbD60A6770b27E084E8617335ddE769241B0e71D8",
@@ -381,6 +391,12 @@ export const maple = {
   syrupUsdcRouter: "0x134cCaaA4F1e4552eC8aEcb9E4A2360dDcF8df76", // SyrupRouter (syrupUSDC)
   syrupUsdgRouter: "0x191ac16255f49F7C6cB2e3b2502064A805943849", // SyrupRouter (syrupUSDG)
   syrupUsdtRouter: "0xF007476Bb27430795138C511F18F821e8D1e5Ee2", // SyrupRouter (syrupUSDT)
+} as const
+
+export const yo = {
+  // yoUSD Edge - oracle-priced ERC-4626 with async exit: `redeem` is `requestRedeem`,
+  // `withdraw` always reverts, and YO pushes the USDC to `receiver` when it fulfils
+  usdEdge: "0x5DD8BFa6C5C68D05d25EF6143E05C11E26c4cDB7",
 } as const
 
 export const nexus = {
