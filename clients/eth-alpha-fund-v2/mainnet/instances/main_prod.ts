@@ -1,9 +1,9 @@
 import { Parameters } from "../parameters"
 
-// Exec Roles Modifier: avatar and target = Portfolio Safe. Owner is the Manager Safe
-// 0x910c9323aF58E22a454d3D6367f0e7191ca2cf0e (moved from the deployer EOA on 2026-12-09 to apply
-// PUR 1 in one batch). Goes to the Exec Timelock 0x9cb952605278fde3c4d5039abec4286b9a19bf10
-// before the first external deposit.
+// Exec Roles Modifier: avatar and target = Portfolio Safe. Owner is the 72 h Exec Timelock
+// 0x3265E4621F2da285E1742AD4412fF9C493fcF534 since 2026-12-14 (block 26629715). Before that the
+// Manager Safe 0x910c9323aF58E22a454d3D6367f0e7191ca2cf0e held it, from 2026-12-09, to apply
+// PUR 1 in one batch. Exec Roles changes go through the timelock.
 export const rolesMod = "0xf798C0cce52D67F1515040CE76e9ABc0932d3e05"
 export const chainId = 1
 

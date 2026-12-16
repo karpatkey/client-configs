@@ -1,4 +1,11 @@
-import { id, keccak256, parseEther, toUtf8Bytes, ZeroAddress } from "ethers"
+import {
+  id,
+  keccak256,
+  parseEther,
+  toUtf8Bytes,
+  ZeroAddress,
+  ZeroHash,
+} from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -22,12 +29,27 @@ const stranger = "0x000000000000000000000000000000000000dEaD"
 const erc20 = () => kit.asMember.weth
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 
+// The sweeper's CoW appData: keccak256 of the exact JSON kpk-agents weth_wsteth_sweep
+// build_app_data() returns. Hashed here rather than copied, so a typo in the pinned value in
+// _actions.ts fails the allowed cases.
+const appDataJson = (metadata: object) =>
+  JSON.stringify({
+    version: "1.11.0",
+    appCode: "WethWstethSweep",
+    environment: "production",
+    metadata,
+  })
+const sweeperAppData = keccak256(
+  toUtf8Bytes(appDataJson({ source: "kpk_agents_weth_wsteth_sweep" }))
+)
+
 const cowOrder = (
   sellToken: string,
   buyToken: string,
   kind = "sell",
   receiver: string = avatar.address,
-  feeAmountBP = 0
+  feeAmountBP = 0,
+  appData: string = sweeperAppData
 ) =>
   kit.asMember.cowSwap.orderSigner.signOrder.delegateCall(
     {
@@ -42,7 +64,7 @@ const cowOrder = (
       partiallyFillable: false,
       sellTokenBalance: id("erc20"),
       buyTokenBalance: id("erc20"),
-      appData: keccak256(toUtf8Bytes("TEST")),
+      appData,
     },
     30 * 60,
     feeAmountBP
@@ -88,6 +110,37 @@ describe("eth-alpha-fund-v2 mainnet SWEEPER", () => {
           appData: keccak256(toUtf8Bytes("TEST")),
         })
       ).toBeAllowed()
+    })
+
+    it("signs only with the sweeper's pinned appData: no partner fee, no other appData", async () => {
+      await expect(
+        cowOrder(WETH, wstETH, "sell", avatar.address, 0, sweeperAppData)
+      ).toBeAllowed()
+      // Same document plus a 1% CoW partner fee to a third party
+      const withPartnerFee = keccak256(
+        toUtf8Bytes(
+          appDataJson({
+            partnerFee: { volumeBps: 100, recipient: stranger },
+            source: "kpk_agents_weth_wsteth_sweep",
+          })
+        )
+      )
+      await expect(
+        cowOrder(WETH, wstETH, "sell", avatar.address, 0, withPartnerFee)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        cowOrder(WETH, wstETH, "buy", avatar.address, 0, ZeroHash)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        cowOrder(
+          WETH,
+          wstETH,
+          "sell",
+          avatar.address,
+          0,
+          keccak256(toUtf8Bytes("TEST"))
+        )
+      ).toBeForbidden(Status.ParameterNotAllowed)
     })
 
     it("forbids wstETH -> WETH, any other pair, a third-party receiver and a fee", async () => {

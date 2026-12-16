@@ -13,9 +13,6 @@ import { Parameters } from "../../../parameters"
 
 export default (_parameters: Parameters) =>
   [
-    // WETH - unwrap to ETH for the Lido mint. No wrap: the sweeper never turns ETH into WETH.
-    allow.mainnet.weth.withdraw(),
-
     // Lido - stake ETH for stETH (payable, sends ETH). Referral pinned to the zero address.
     allow.mainnet.lido.stEth.submit(ZeroAddress, { send: true }),
 
@@ -23,4 +20,7 @@ export default (_parameters: Parameters) =>
     // no withdrawal queue.
     allowErc20Approve([stETH], [wstETH]),
     allow.mainnet.lido.wstEth.wrap(),
+
+    // WETH - unwrap to ETH for the Lido mint. No wrap: the sweeper never turns ETH into WETH.
+    allow.mainnet.weth.withdraw(),
   ] satisfies PermissionList
