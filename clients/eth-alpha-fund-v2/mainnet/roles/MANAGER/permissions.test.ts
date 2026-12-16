@@ -180,12 +180,16 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
 
     it("does not delegatecall v1's assistant (it files with another NAV adapter)", async () => {
+      const v1Assistant = () =>
+        etherfi().assistant.attach(
+          "0xd45cB5B6791156f657D682b3c70689980f4fe8D5"
+        ) as unknown as ReturnType<typeof etherfi>["assistant"]
       await expect(
-        etherfi().assistant.requestWithdraw.delegateCall(1n)
+        v1Assistant().requestWithdraw.delegateCall(1n)
       ).toBeForbidden(Status.TargetAddressNotAllowed)
-      await expect(
-        etherfi().assistant.claimWithdraw.delegateCall(1n)
-      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(v1Assistant().claimWithdraw.delegateCall(1n)).toBeForbidden(
+        Status.TargetAddressNotAllowed
+      )
     })
 
     it("does not claim on the WithdrawRequestNFT directly", async () => {
