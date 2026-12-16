@@ -13,4 +13,5 @@ export const providers = {
   [100]: new JsonRpcProvider(config.rpc?.gnosis, 100, opts),
   [8453]: new JsonRpcProvider(config.rpc?.base, 8453, opts),
   [42161]: new JsonRpcProvider(config.rpc?.arbitrumOne, 42161, opts),
+  [43114]: new JsonRpcProvider(config.rpc?.avalanche, 43114, opts),
 }
