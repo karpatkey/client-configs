@@ -809,6 +809,28 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
+  describe("CARRY_TRADE_MANAGER pass-through: WETH carry sink kpk ETH Yield v2", () => {
+    const ethYield = () => vault(morpho.kpkEthYieldV2)
+
+    it("withdraws and redeems for the avatar", async () => {
+      await expect(
+        ethYield().withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        ethYield().redeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("does not withdraw or redeem to or from a stranger", async () => {
+      await expect(
+        ethYield().withdraw(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        ethYield().redeem(1n, avatar.address, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+  })
+
   describe("Lido (defi-kit)", () => {
     it("stakes, wraps and requests withdrawals for the avatar", async () => {
       await expect(
