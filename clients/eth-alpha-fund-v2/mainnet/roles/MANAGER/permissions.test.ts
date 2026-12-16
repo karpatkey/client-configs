@@ -18,6 +18,7 @@ import {
   crvUSD,
   DAI,
   eETH,
+  kyberswap,
   MORPHO,
   morpho,
   stETH,
@@ -54,6 +55,59 @@ const bluechipSpoke = () => kit.asMember.aaveV4.bluechipSpoke
 const comet = () =>
   kit.asMember.compoundV3.comet.attach(contracts.mainnet.compoundV3.cUsdcV3)
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
+const cWethV3 = contracts.mainnet.compoundV3.cWethV3
+const wethComet = () => kit.asMember.compoundV3.comet.attach(cWethV3)
+const leverage = contracts.mainnet.oiv.leverage
+const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
+const poolPrimeV3 = contracts.mainnet.aaveV3.poolPrimeV3
+
+// KyberSwap MetaAggregationRouterV2.swap calldata, by default the pinned LST -> WETH route
+const kyberSwap = ({
+  srcToken = wstETH as string,
+  dstToken = WETH as string,
+  callTarget = kyberswap.executor as string,
+  srcReceiver = kyberswap.executor as string,
+  dstReceiver = leverage as string,
+  feeReceivers = [] as string[],
+  feeAmounts = [] as bigint[],
+} = {}) =>
+  kit.asMember.kyberswap.metaAggregationRouterV2.interface.encodeFunctionData(
+    "swap",
+    [
+      {
+        callTarget,
+        approveTarget: ZeroAddress,
+        targetData: "0x",
+        desc: {
+          srcToken,
+          dstToken,
+          srcReceivers: [srcReceiver],
+          srcAmounts: [1n],
+          feeReceivers,
+          feeAmounts,
+          dstReceiver,
+          amount: 1n,
+          minReturnAmount: 1n,
+          flags: 0n,
+          permit: "0x",
+        },
+        clientData: "0x",
+      },
+    ]
+  )
+
+const deleverageArgs = ({
+  pool = poolCoreV3 as string,
+  collateral = wstETH as string,
+  maxSwapPriceImpact = 50000000000000000n,
+  swapTarget = kyberswap.metaAggregationRouterV2 as string,
+  swapCalldata = kyberSwap(),
+} = {}) =>
+  [pool, collateral, 0n, maxSwapPriceImpact, swapTarget, swapCalldata] as const
+const deleverage = (args: Parameters<typeof deleverageArgs>[0] = {}) =>
+  kit.asMember.oiv.leverage.deleverageAavePosition.delegateCall(
+    ...deleverageArgs(args)
+  )
 
 const cowOrder = (
   sellToken: string,
@@ -125,7 +179,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Aave v3 Core and Spark: supply WETH / LSTs, no borrowing", () => {
+  describe("Aave v3 Core and Spark: supply WETH / LSTs, borrow WETH (PUR 3)", () => {
     for (const [name, pool] of [
       ["Aave v3 Core", () => kit.asMember.aaveV3.poolCoreV3],
       ["Spark", () => kit.asMember.spark.poolV3],
@@ -134,10 +188,27 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         await expect(pool().supply(WETH, 1n, avatar.address, 0)).toBeAllowed()
         await expect(pool().withdraw(WETH, 1n, avatar.address)).toBeAllowed()
       })
-      it(`${name}: does not borrow WETH`, async () => {
+      it(`${name}: borrows and repays WETH for the avatar`, async () => {
         await expect(
           pool().borrow(WETH, 1n, 2, 0, avatar.address)
+        ).toBeAllowed()
+        await expect(pool().repay(WETH, 1n, 2, avatar.address)).toBeAllowed()
+      })
+      it(`${name}: does not borrow or repay WETH for a stranger, nor borrow an LST`, async () => {
+        await expect(pool().borrow(WETH, 1n, 2, 0, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(pool().repay(WETH, 1n, 2, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(
+          pool().borrow(wstETH, 1n, 2, 0, avatar.address)
         ).toBeForbidden()
+      })
+      it(`${name}: sets E-mode 0 or 1 only`, async () => {
+        await expect(pool().setUserEMode(0)).toBeAllowed()
+        await expect(pool().setUserEMode(1)).toBeAllowed()
+        await expect(pool().setUserEMode(3)).toBeForbidden(Status.OrViolation)
       })
       it(`${name}: does not supply on behalf of a stranger`, async () => {
         await expect(pool().supply(WETH, 1n, stranger, 0)).toBeForbidden()
@@ -291,9 +362,15 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       }
     })
 
-    it("does not approve WETH to the Spokes or weETH to the Bluechip Spoke", async () => {
+    it("approves WETH to the Main Spoke (PUR 3 repay)", async () => {
       await expect(
         erc20().attach(WETH).approve(mainSpokeAddress, 1n)
+      ).toBeAllowed()
+    })
+
+    it("does not approve WETH or weETH to the Bluechip Spoke", async () => {
+      await expect(
+        erc20().attach(WETH).approve(bluechipSpokeAddress, 1n)
       ).toBeForbidden()
       await expect(
         erc20().attach(weETH).approve(bluechipSpokeAddress, 1n)
@@ -331,7 +408,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Aave v4 Main Spoke: wstETH / weETH collateral, USDC / USDG debt", () => {
+  describe("Aave v4 Main Spoke: wstETH / weETH collateral, USDC / USDG / WETH debt", () => {
     it("supplies, withdraws and toggles wstETH / weETH collateral for the avatar", async () => {
       for (const r of [main.wstethCore, main.weethCore]) {
         await expect(mainSpoke().supply(r, 1n, avatar.address)).toBeAllowed()
@@ -373,10 +450,25 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       }
     })
 
-    it("does not borrow WETH or for a stranger", async () => {
+    it("borrows and repays WETH (0) for the avatar (PUR 3)", async () => {
       await expect(
         mainSpoke().borrow(main.wethCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        mainSpoke().repay(main.wethCore, 1n, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        mainSpoke().withdraw(main.wethCore, 1n, avatar.address)
       ).toBeForbidden()
+    })
+
+    it("does not borrow an LST reserve or for a stranger", async () => {
+      await expect(
+        mainSpoke().borrow(main.wstethCore, 1n, avatar.address)
+      ).toBeForbidden()
+      await expect(
+        mainSpoke().borrow(main.wethCore, 1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
       await expect(
         mainSpoke().borrow(main.usdcCore, 1n, stranger)
       ).toBeForbidden(Status.ParameterNotAllowed)
@@ -438,9 +530,12 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       }
     })
 
-    it("does not borrow wstETH or for a stranger", async () => {
+    it("does not borrow wstETH, WETH (0, not borrowable there) or for a stranger", async () => {
       await expect(
         bluechipSpoke().borrow(bluechip.wstethPrime, 1n, avatar.address)
+      ).toBeForbidden()
+      await expect(
+        bluechipSpoke().borrow(0, 1n, avatar.address)
       ).toBeForbidden()
       await expect(
         bluechipSpoke().borrow(bluechip.usdcPrime, 1n, stranger)
@@ -496,6 +591,137 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       await expect(comet().withdrawTo(stranger, USDC, 1n)).toBeForbidden(
         Status.FunctionNotAllowed
       )
+    })
+  })
+
+  describe("Compound v3 cWETHv3 (PUR 3): wstETH / weETH collateral, WETH debt", () => {
+    it("approves wstETH / weETH / WETH to cWETHv3, not USDC or a stranger", async () => {
+      for (const token of [wstETH, weETH, WETH]) {
+        await expect(erc20().attach(token).approve(cWethV3, 1n)).toBeAllowed()
+      }
+      await expect(erc20().attach(USDC).approve(cWethV3, 1n)).toBeForbidden()
+      await expect(erc20().attach(WETH).approve(stranger, 1n)).toBeForbidden()
+    })
+
+    it("supplies and withdraws wstETH / weETH / WETH (withdraw WETH borrows)", async () => {
+      for (const token of [wstETH, weETH, WETH]) {
+        await expect(wethComet().supply(token, 1n)).toBeAllowed()
+        await expect(wethComet().withdraw(token, 1n)).toBeAllowed()
+      }
+    })
+
+    it("does not supply other assets or use the To / From variants", async () => {
+      await expect(wethComet().supply(USDC, 1n)).toBeForbidden(
+        Status.OrViolation
+      )
+      await expect(wethComet().withdraw(stETH, 1n)).toBeForbidden(
+        Status.OrViolation
+      )
+      await expect(wethComet().supplyTo(stranger, wstETH, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(wethComet().withdrawTo(stranger, WETH, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        wethComet().withdrawFrom(avatar.address, stranger, WETH, 1n)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+    })
+  })
+
+  describe("Aave v3 Prime: WETH debt and E-mode (PUR 3)", () => {
+    const prime = () => kit.asMember.aaveV3.poolPrimeV3
+
+    it("approves WETH to the Prime Pool and borrows / repays WETH for the avatar", async () => {
+      await expect(erc20().attach(WETH).approve(poolPrimeV3, 1n)).toBeAllowed()
+      await expect(prime().borrow(WETH, 1n, 2, 0, avatar.address)).toBeAllowed()
+      await expect(prime().repay(WETH, 1n, 2, avatar.address)).toBeAllowed()
+    })
+
+    it("does not borrow WETH for a stranger", async () => {
+      await expect(prime().borrow(WETH, 1n, 2, 0, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+    })
+
+    it("sets E-mode 0 or 1 only", async () => {
+      await expect(prime().setUserEMode(0)).toBeAllowed()
+      await expect(prime().setUserEMode(1)).toBeAllowed()
+      await expect(prime().setUserEMode(2)).toBeForbidden(Status.OrViolation)
+    })
+  })
+
+  describe("oiv.leverage deleverageAavePosition (PUR 3): Kyber LST -> WETH, 5% cap", () => {
+    it("delegatecalls on Aave v3 Core / Prime with wstETH / weETH up to 5%", async () => {
+      await expect(deleverage()).toBeAllowed()
+      await expect(
+        deleverage({
+          pool: poolPrimeV3,
+          maxSwapPriceImpact: 10000000000000000n,
+        })
+      ).toBeAllowed()
+      await expect(
+        deleverage({
+          collateral: weETH,
+          swapCalldata: kyberSwap({ srcToken: weETH }),
+        })
+      ).toBeAllowed()
+    })
+
+    it("does not go above the 5% cap", async () => {
+      await expect(
+        deleverage({ maxSwapPriceImpact: 50000000000000001n })
+      ).toBeForbidden(Status.ParameterGreaterThanAllowed)
+    })
+
+    it("does not deleverage on another pool or collateral", async () => {
+      await expect(
+        deleverage({ pool: contracts.mainnet.spark.poolV3 })
+      ).toBeForbidden(Status.OrViolation)
+      await expect(deleverage({ collateral: USDC })).toBeForbidden(
+        Status.OrViolation
+      )
+    })
+
+    it("does not swap through another target, to another receiver or with fees", async () => {
+      await expect(deleverage({ swapTarget: stranger })).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(
+        deleverage({ swapCalldata: kyberSwap({ dstReceiver: avatar.address }) })
+      ).toBeForbidden()
+      await expect(
+        deleverage({ swapCalldata: kyberSwap({ dstReceiver: stranger }) })
+      ).toBeForbidden()
+      await expect(
+        deleverage({ swapCalldata: kyberSwap({ srcReceiver: stranger }) })
+      ).toBeForbidden()
+      await expect(
+        deleverage({ swapCalldata: kyberSwap({ callTarget: stranger }) })
+      ).toBeForbidden()
+      await expect(
+        deleverage({ swapCalldata: kyberSwap({ dstToken: USDC }) })
+      ).toBeForbidden()
+      await expect(
+        deleverage({
+          swapCalldata: kyberSwap({
+            feeReceivers: [stranger],
+            feeAmounts: [1n],
+          }),
+        })
+      ).toBeForbidden()
+    })
+
+    it("does not leverage up (leverageAavePosition stays closed)", async () => {
+      await expect(
+        kit.asMember.oiv.leverage.leverageAavePosition.delegateCall(
+          poolCoreV3,
+          wstETH,
+          1n,
+          0n,
+          1
+        )
+      ).toBeForbidden(Status.FunctionNotAllowed)
     })
   })
 
@@ -579,6 +805,28 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     it("does not deposit for a stranger", async () => {
       await expect(
         vault(morpho.kpkEthYieldV2).deposit(1n, stranger)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+    })
+  })
+
+  describe("CARRY_TRADE_MANAGER pass-through: WETH carry sink kpk ETH Yield v2", () => {
+    const ethYield = () => vault(morpho.kpkEthYieldV2)
+
+    it("withdraws and redeems for the avatar", async () => {
+      await expect(
+        ethYield().withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(
+        ethYield().redeem(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+    })
+
+    it("does not withdraw or redeem to or from a stranger", async () => {
+      await expect(
+        ethYield().withdraw(1n, stranger, avatar.address)
+      ).toBeForbidden(Status.ParameterNotAllowed)
+      await expect(
+        ethYield().redeem(1n, avatar.address, stranger)
       ).toBeForbidden(Status.ParameterNotAllowed)
     })
   })
@@ -955,7 +1203,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       await expect(prime().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
     })
 
-    it("does not act for a stranger, supply weETH or borrow anything but USDC", async () => {
+    it("does not act for a stranger, supply weETH or borrow anything but USDC / WETH", async () => {
       await expect(prime().supply(wstETH, 1n, stranger, 0)).toBeForbidden()
       await expect(prime().borrow(USDC, 1n, 2, 0, stranger)).toBeForbidden(
         Status.ParameterNotAllowed
@@ -964,7 +1212,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         Status.ParameterNotAllowed
       )
       await expect(prime().supply(weETH, 1n, avatar.address, 0)).toBeForbidden()
-      for (const asset of [WETH, USDT, USDG]) {
+      for (const asset of [USDT, USDG]) {
         await expect(
           prime().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeForbidden()
@@ -997,7 +1245,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       }
     })
 
-    it("does not borrow for a stranger, nor USDT / WETH", async () => {
+    it("does not borrow for a stranger, nor USDT", async () => {
       for (const asset of [DAI, USDC, USDS]) {
         await expect(spark().borrow(asset, 1n, 2, 0, stranger)).toBeForbidden(
           Status.ParameterNotAllowed
@@ -1006,7 +1254,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
           Status.ParameterNotAllowed
         )
       }
-      for (const asset of [USDT, WETH]) {
+      for (const asset of [USDT]) {
         await expect(
           spark().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeForbidden()

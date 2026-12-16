@@ -5,6 +5,7 @@ import {
   crvUSD,
   DAI,
   eETH,
+  kyberswap,
   morpho,
   USDC,
   USDG,
@@ -44,7 +45,8 @@ const curveUsdgUsdcPool = contracts.mainnet.curve.usdgUsdcPool
 // ---------------------------------------------------------------------------------------
 
 const mainCollateral = c.or(main.wstethCore, main.weethCore)
-const mainDebt = c.or(main.usdcCore, main.usdgCore)
+// WETH (0) added in PUR 3: ETH debt against the LSTs. Borrow / repay only, never supplied.
+const mainDebt = c.or(main.usdcCore, main.usdgCore, main.wethCore)
 const bluechipCollateral = bluechip.wstethPrime
 const bluechipDebt = c.or(
   bluechip.usdcPrime,
@@ -93,12 +95,13 @@ export default (parameters: Parameters) =>
     allow.mainnet.etherfi.kingDistributor.claim(c.avatar),
     ...allowEtherfiAssistedBalanceRecoveryMainnet(),
 
-    // Aave v4 - the Spokes pull the asset on supply (LSTs) and on repay (USDC, USDG)
-    allowErc20Approve([wstETH, weETH, USDC, USDG], [mainSpoke]),
+    // Aave v4 - the Spokes pull the asset on supply (LSTs) and on repay (USDC, USDG; WETH on
+    // the Main Spoke since PUR 3)
+    allowErc20Approve([wstETH, weETH, USDC, USDG, WETH], [mainSpoke]),
     allowErc20Approve([wstETH, USDC, USDG], [bluechipSpoke]),
 
     // Aave v4 Main Spoke (Core Hub) - wstETH (1) / weETH (2) collateral; USDC (7) / USDG (11)
-    // debt. `setUsingAsCollateral` is left open in its bool so the manager can also turn it
+    // and WETH (0, PUR 3) debt. `setUsingAsCollateral` is left open in its bool so the manager can also turn it
     // off before a withdrawal.
     allow.mainnet.aaveV4.mainSpoke.supply(mainCollateral, undefined, c.avatar),
     allow.mainnet.aaveV4.mainSpoke.withdraw(
@@ -115,7 +118,8 @@ export default (parameters: Parameters) =>
     allow.mainnet.aaveV4.mainSpoke.repay(mainDebt, undefined, c.avatar),
 
     // Aave v4 Bluechip Spoke (Prime Hub) - wstETH (3) collateral; USDC Prime (4), USDC Core (7)
-    // and USDG Core (11) debt
+    // and USDG Core (11) debt. No WETH debt: WETH (0) on this Spoke is not borrowable (read
+    // onchain 15 Dec 2026).
     allow.mainnet.aaveV4.bluechipSpoke.supply(
       bluechipCollateral,
       undefined,
@@ -174,6 +178,73 @@ export default (parameters: Parameters) =>
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, USDC)),
       targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
+
+    // Compound v3 - WETH Market (cWETHv3, base WETH): wstETH / weETH collateral, WETH debt
+    // (PUR 3). Same shape as cUSDCv3 above: supply LST adds collateral and supply WETH repays
+    // (or lends any WETH beyond the debt); withdraw LST removes collateral and withdraw WETH
+    // borrows. Always for msg.sender, the avatar. No To / From variants, allow / allowBySig,
+    // transfers or buyCollateral.
+    allowErc20Approve(
+      [wstETH, weETH, WETH],
+      [contracts.mainnet.compoundV3.cWethV3]
+    ),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(c.or(wstETH, weETH, WETH)),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, WETH)),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
+    },
+
+    // Aave v3 / Spark - E-mode (PUR 3, for the WETH debt). Pinned to 0 (off) or 1:
+    // - Aave v3 Core 1 "ETH correlated": wstETH / weETH collateral, WETH debt
+    // - Aave v3 Prime 1 "wstETH/WETH": wstETH collateral, WETH debt
+    // - Spark 1 "ETH": WETH / wstETH (weETH is not in it)
+    // The other categories (Core 3, 26, ...) stay closed.
+    allow.mainnet.aaveV3.poolCoreV3.setUserEMode(c.or(0, 1)),
+    allow.mainnet.aaveV3.poolPrimeV3.setUserEMode(c.or(0, 1)),
+    allow.mainnet.spark.poolV3.setUserEMode(c.or(0, 1)),
+
+    // AaveV3MorphoFlashLeverage (oiv.leverage) - unwind a WETH-debt Aave v3 position in one
+    // transaction (PUR 3, as in v1 / #294): flash-borrow WETH from Morpho, repay the avatar's
+    // WETH debt, withdraw the LST and sell it for WETH on KyberSwap. Delegatecall only.
+    // The swap pins: Kyber's router and executor, LST in, WETH out, no fee receivers, and the
+    // output to the leverage contract, which repays the flash loan and returns the rest to the
+    // avatar. Roles cannot compare two parameters, so a direct Kyber router call has no
+    // percentage floor on its output; this contract is the only capped Kyber route.
+    allow.mainnet.oiv.leverage.deleverageAavePosition(
+      c.or(
+        contracts.mainnet.aaveV3.poolCoreV3,
+        contracts.mainnet.aaveV3.poolPrimeV3
+      ),
+      c.or(weETH, wstETH),
+      undefined,
+      // maxSwapPriceImpact (WAD): the contract's only onchain guard on the swap output. Its
+      // NatSpec requires Roles to cap it. 5% for the manager (same as v1); EXIT is capped at 2%.
+      c.lte(50000000000000000n),
+      kyberswap.metaAggregationRouterV2,
+      c.calldataMatches(
+        allow.mainnet.kyberswap.metaAggregationRouterV2.swap({
+          // Kyber's own executor only, no fee receivers. The input must go to the executor too
+          // (srcReceivers): otherwise a caller could send up to the cap of the collateral to
+          // any address.
+          callTarget: kyberswap.executor,
+          desc: {
+            srcReceivers: [kyberswap.executor],
+            srcToken: c.or(weETH, wstETH),
+            dstToken: WETH,
+            feeReceivers: [],
+            feeAmounts: [],
+            dstReceiver: contracts.mainnet.oiv.leverage,
+            permit: "0x",
+          },
+        })
+      ),
+      {
+        delegatecall: true,
+      }
+    ),
 
     // Curve - USDG/USDC StableSwap-NG pool (coins(0) USDG, coins(1) USDC): swap both ways, for
     // a same-transaction repay of a USDG debt. The 4-argument `exchange` pays msg.sender (the

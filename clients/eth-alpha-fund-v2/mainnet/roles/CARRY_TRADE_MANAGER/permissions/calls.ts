@@ -8,6 +8,7 @@ import {
   USDG,
   USDS,
   weETH,
+  WETH,
   wstETH,
 } from "@/addresses/eth"
 import { contracts } from "@/contracts"
@@ -33,10 +34,14 @@ const usdsPsmWrapper = contracts.mainnet.spark.UsdsPsmWrapper
 // and ciUSDCv3, three Morpho Blue markets (_actions.ts). Only the calls the manager signs:
 // collateral can only be turned on, no stablecoin supply on Aave or Spark, no other reserve or
 // market, nothing on behalf of or to a third party.
+// WETH debt (CTM WETH, prepared with PUR 3, unused until needed): the same collateral against
+// WETH on Aave v3 Core / Prime, Spark, the Aave v4 Main Spoke (WETH Core line) and Compound v3
+// cWETHv3, with E-mode 0 / 1, the borrowed WETH deployed into kpk ETH Yield v2.
 // Every call passes through Exec Roles MANAGER, which must allow it too.
 
 const mainCollateral = c.or(main.wstethCore, main.weethCore)
-const mainDebt = c.or(main.usdcCore, main.usdgCore)
+// WETH (0) is borrow / repay only, never supplied (CTM WETH)
+const mainDebt = c.or(main.usdcCore, main.usdgCore, main.wethCore)
 const bluechipDebt = c.or(
   bluechip.usdcPrime,
   bluechip.usdcCore,
@@ -107,8 +112,8 @@ export default (parameters: Parameters) =>
     allow.mainnet.aaveV4.bluechipSpoke.repay(bluechipDebt, undefined, c.avatar),
 
     // Aave v4 Main Spoke - The Spoke pulls the asset on supply (wstETH, weETH) and on repay
-    // (USDC, USDG), hence the approvals.
-    allowErc20Approve([wstETH, weETH, USDC, USDG], [mainSpoke]),
+    // (USDC, USDG, WETH), hence the approvals.
+    allowErc20Approve([wstETH, weETH, USDC, USDG, WETH], [mainSpoke]),
 
     // Aave v4 Main Spoke - wstETH (1) / weETH (2) collateral, Core Hub: supply, enable as
     // collateral (only ever `true`), withdraw for a redemption or the unwind
@@ -124,7 +129,8 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
 
-    // Aave v4 Main Spoke - Borrow / repay the USDC (7) and USDG (11) Core Hub lines
+    // Aave v4 Main Spoke - Borrow / repay the USDC (7), USDG (11) and WETH (0, CTM WETH) Core
+    // Hub lines
     allow.mainnet.aaveV4.mainSpoke.borrow(mainDebt, undefined, c.avatar),
     allow.mainnet.aaveV4.mainSpoke.repay(mainDebt, undefined, c.avatar),
 
@@ -158,10 +164,39 @@ export default (parameters: Parameters) =>
       targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
     },
 
-    // Morpho Vaults - kpk USDC Yield v2 / kpk USDC Yield RWA - Force deallocate (unlock
-    // liquidity across the vault's underlying markets before a withdrawal), onBehalf pinned to
-    // the avatar. Not on Prime v2, as in wbtc-carry-fund.
-    ...[morpho.kpkUsdcYieldV2, morpho.kpkUsdcYieldRWA].map((vault) => ({
+    // Compound v3 - WETH Market (cWETHv3, base WETH): wstETH / weETH collateral, WETH debt
+    // (CTM WETH). Same shape as cUSDCv3: supply LST adds collateral and supply WETH repays;
+    // withdraw LST removes collateral and withdraw WETH borrows. Always for msg.sender, the
+    // avatar.
+    allowErc20Approve(
+      [wstETH, weETH, WETH],
+      [contracts.mainnet.compoundV3.cWethV3]
+    ),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(c.or(wstETH, weETH, WETH)),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH, WETH)),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
+    },
+
+    // Aave v3 Core / Prime and Spark - E-mode 0 (off) or 1 for the WETH debt (CTM WETH):
+    // Core 1 "ETH correlated", Prime 1 "wstETH/WETH", Spark 1 "ETH". Explicit c.eq on both:
+    // a bare literal 0 produces no condition. The E-mode is per account, so it applies to the
+    // whole avatar position on that Pool, MANAGER's included.
+    allow.mainnet.aaveV3.poolCoreV3.setUserEMode(c.or(c.eq(0), c.eq(1))),
+    allow.mainnet.aaveV3.poolPrimeV3.setUserEMode(c.or(c.eq(0), c.eq(1))),
+    allow.mainnet.spark.poolV3.setUserEMode(c.or(c.eq(0), c.eq(1))),
+
+    // Morpho Vaults - kpk ETH Yield v2 (CTM WETH) / kpk USDC Yield v2 / kpk USDC Yield RWA -
+    // Force deallocate (unlock liquidity across the vault's underlying markets before a
+    // withdrawal), onBehalf pinned to the avatar. Not on Prime v2, as in wbtc-carry-fund.
+    ...[
+      morpho.kpkEthYieldV2,
+      morpho.kpkUsdcYieldV2,
+      morpho.kpkUsdcYieldRWA,
+    ].map((vault) => ({
       ...allow.mainnet.morpho.vault.forceDeallocate(
         undefined,
         undefined,

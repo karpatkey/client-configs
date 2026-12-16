@@ -7,9 +7,18 @@ export default [
   // approves USDC to the Pool for the repay. No USDT, GHO or USDG.
   allowAction.aave_v3.borrow({ market: "Core", targets: ["USDC"] }),
 
+  // Aave v3 Core Market - Borrow/repay WETH for the avatar (onBehalfOf pinned), with the WETH
+  // approval to the Pool for the repay: the WETH-debt counterpart of the USDC carry (CTM WETH,
+  // prepared ahead of the 72h timelocks with PUR 3, unused until needed). Needs MANAGER's PUR 3
+  // WETH borrow. E-mode is in calls.ts.
+  allowAction.aave_v3.borrow({ market: "Core", targets: ["WETH"] }),
+
   // Aave v3 Prime Market (venue_kind: aave_v3) - Borrow/repay USDC for the avatar (onBehalfOf
   // pinned), with the USDC approval to the Prime Pool. The wstETH collateral leg is in calls.ts.
   allowAction.aave_v3.borrow({ market: "Prime", targets: ["USDC"] }),
+
+  // Aave v3 Prime Market - Borrow/repay WETH for the avatar (CTM WETH, as on Core)
+  allowAction.aave_v3.borrow({ market: "Prime", targets: ["WETH"] }),
 
   // CowSwap - USDG <-> USDC both ways (sell and buy orders): USDG borrowed on an Aave v4 Core
   // Hub line is sold for USDC before it goes into the vaults, and USDC is swapped back to USDG
@@ -32,9 +41,12 @@ export default [
   }),
 
   // Morpho Vaults - kpk USDC Prime v2, kpk USDC Yield v2 and kpk USDC Yield RWA: deposit,
-  // withdraw and redeem with receiver and owner fixed to the avatar, plus the USDC approval
+  // withdraw and redeem with receiver and owner fixed to the avatar, plus the USDC approval.
+  // kpk ETH Yield v2 0x5dbf760b4fd0cDdDe0366b33aEb338b2A6d77725 (CTM WETH): the sink for
+  // borrowed WETH, same scope, plus the WETH approval.
   allowAction.morphoVaults.deposit({
     targets: [
+      morpho.kpkEthYieldV2,
       morpho.kpkUsdcPrimeV2,
       morpho.kpkUsdcYieldV2,
       morpho.kpkUsdcYieldRWA,
@@ -43,6 +55,6 @@ export default [
 
   // Spark (venue_kind: spark) - Borrow/repay DAI, USDC and USDS for the avatar (onBehalfOf
   // pinned), with the approvals for the repay. The wstETH / weETH collateral legs are in
-  // calls.ts.
-  allowAction.spark.borrow({ targets: ["DAI", "USDC", "USDS"] }),
+  // calls.ts. WETH added for the WETH-debt carry (CTM WETH).
+  allowAction.spark.borrow({ targets: ["DAI", "USDC", "USDS", "WETH"] }),
 ]
