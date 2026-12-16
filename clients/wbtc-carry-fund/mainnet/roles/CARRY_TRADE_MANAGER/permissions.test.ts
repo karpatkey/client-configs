@@ -1,4 +1,11 @@
-import { id, keccak256, parseUnits, toUtf8Bytes } from "ethers"
+import {
+  id,
+  keccak256,
+  parseUnits,
+  toUtf8Bytes,
+  ZeroAddress,
+  ZeroHash,
+} from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -37,7 +44,28 @@ const curve = () => kit.asMember.curve.usdgUsdcPool
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const comet = () => kit.asMember.compoundV3.comet.attach(compoundV3.ciUSDCv3)
 
-const cowOrder = (sellToken: string, buyToken: string, kind = "sell") =>
+// The surplus sweep's CoW appData: keccak256 of the exact JSON kpk-agents' CTM surplus sweep
+// builds. Hashed here rather than copied, so a typo in the pinned value in _actions.ts fails
+// the allowed cases.
+const appDataJson = (metadata: object) =>
+  JSON.stringify({
+    version: "1.11.0",
+    appCode: "CarryTradeSurplusSweep",
+    environment: "production",
+    metadata,
+  })
+const sweepAppData = keccak256(
+  toUtf8Bytes(appDataJson({ source: "kpk_agents_ctm_surplus_sweep" }))
+)
+
+const cowOrder = (
+  sellToken: string,
+  buyToken: string,
+  kind = "sell",
+  receiver: string = avatar.address,
+  feeAmountBP = 0,
+  appData: string = keccak256(toUtf8Bytes("TEST"))
+) =>
   kit.asMember.cowSwap.orderSigner.signOrder.delegateCall(
     {
       sellToken,
@@ -45,16 +73,16 @@ const cowOrder = (sellToken: string, buyToken: string, kind = "sell") =>
       sellAmount: 1000000n,
       buyAmount: 1n,
       feeAmount: 0n,
-      receiver: avatar.address,
+      receiver,
       validTo: Math.round(Date.now() / 1000) + 30 * 60,
       kind: id(kind),
       partiallyFillable: false,
       sellTokenBalance: id("erc20"),
       buyTokenBalance: id("erc20"),
-      appData: keccak256(toUtf8Bytes("TEST")),
+      appData,
     },
     30 * 60,
-    0
+    feeAmountBP
   )
 
 describe("wbtc-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
@@ -274,6 +302,68 @@ describe("wbtc-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       await expect(cowOrder(USDG, WBTC)).toBeForbidden()
       await expect(cowOrder(WBTC, USDC)).toBeForbidden()
       await expect(cowOrder(USDC, USDT)).toBeForbidden()
+    })
+  })
+
+  describe("E2 - CowSwap USDC -> WBTC (CTM surplus sweep)", () => {
+    it("signs sell and buy orders with the pinned appData, fee 0 and the avatar as receiver", async () => {
+      await expect(
+        cowOrder(USDC, WBTC, "sell", avatar.address, 0, sweepAppData)
+      ).toBeAllowed()
+      await expect(
+        cowOrder(USDC, WBTC, "buy", avatar.address, 0, sweepAppData)
+      ).toBeAllowed()
+    })
+
+    it("forbids any other appData on USDC -> WBTC: a partner fee, ZeroHash, another hash", async () => {
+      // Same document plus a 1% CoW partner fee to a third party
+      const withPartnerFee = keccak256(
+        toUtf8Bytes(
+          appDataJson({
+            partnerFee: { volumeBps: 100, recipient: stranger },
+            source: "kpk_agents_ctm_surplus_sweep",
+          })
+        )
+      )
+      for (const appData of [
+        withPartnerFee,
+        ZeroHash,
+        keccak256(toUtf8Bytes("TEST")),
+      ]) {
+        await expect(
+          cowOrder(USDC, WBTC, "sell", avatar.address, 0, appData)
+        ).toBeForbidden()
+      }
+    })
+
+    it("forbids a fee, a third-party receiver and the zero address as receiver", async () => {
+      await expect(
+        cowOrder(USDC, WBTC, "sell", avatar.address, 1, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, WBTC, "sell", stranger, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, WBTC, "sell", ZeroAddress, 0, sweepAppData)
+      ).toBeForbidden()
+    })
+
+    it("forbids WBTC -> USDC (one way), any other buy token and the other BTC wrapper", async () => {
+      await expect(
+        cowOrder(WBTC, USDC, "sell", avatar.address, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(WBTC, USDC, "buy", avatar.address, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, cbBTC, "sell", avatar.address, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, USDT, "sell", avatar.address, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDT, WBTC, "sell", avatar.address, 0, sweepAppData)
+      ).toBeForbidden()
     })
   })
 
