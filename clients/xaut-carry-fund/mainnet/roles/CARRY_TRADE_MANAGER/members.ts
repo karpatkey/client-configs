@@ -1,4 +1,3 @@
-// PLACEHOLDER - CARRY_TRADE_MANAGER_SIGNER_EOA: the CARRY_TRADE_MANAGER signer EOA of the XAUt Carry Fund does not exist yet (Portal
-// creates the automation signers, `oiv_prod-<fund>_carry_trade_manager`). It is added here once created; the Manager Safe
-// then assigns it with assignRoles. Until then the role has no member, so nothing can call through it.
-export default []
+// CARRY_TRADE_MANAGER signer EOA of the XAUt Carry Fund (Portal signer `oiv_prod-xaut_carry_trade_manager`, given by Sisyphos 2026-12-14).
+// The Manager Safe assigns it on the Sub Roles modifier with assignRoles (last call of the CTM file); `yarn apply` never sets members.
+export default ["0x13e6B84c15549A7c95D347D2F8a6C20F6ae6be75"]
