@@ -1,11 +1,10 @@
 import { Parameters } from "../parameters"
 
-// Sub Roles Modifier: avatar = Portfolio Safe, target = Exec Roles, owner = Manager Safe.
-// OPEN: the fund is not deployed on Avalanche yet. Fill rolesMod and avatar from the
-// KpkOivFactory deployment before applying; the zero address fails closed until then.
-export const rolesMod = "0x0000000000000000000000000000000000000000"
+// Sub Roles Modifier: avatar = Portfolio Safe, target = Exec Roles, owner = Manager Safe
+// 0xaCBF5eA0C5a8D639B5C170113b44f9Ce5f6B0C18
+export const rolesMod = "0x901F2Bb744F67a5E534d94D46c391B005FF319d7"
 export const chainId = 43114
 
 export const parameters: Parameters = {
-  avatar: "0x0000000000000000000000000000000000000000", // OPEN: Portfolio Safe
+  avatar: "0xdcE8FB76D95cD4654ed76f3fF5D56751f524260E", // Portfolio Safe
 }

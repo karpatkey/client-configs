@@ -5,12 +5,11 @@ import kit from "@/test/kit"
 import { USAT, USDC, USDT } from "@/addresses/avax"
 import { contracts } from "@/contracts"
 import { aaveV4MainReserve as main } from "../../addresses"
+import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
 
-// Run on an Avalanche fork (FORK_RPC). The instance avatar is OPEN until the fund is deployed,
-// so the test avatar stands in for the Portfolio Safe.
-const parameters = { avatar: avatar.address as `0x${string}` }
+// Run on an Avalanche fork (FORK_RPC).
 
 const stranger = "0x000000000000000000000000000000000000dEaD"
 const kyberRouter = "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5"
@@ -54,7 +53,7 @@ describe("usdt-alpha-fund avalanche HARVESTER", () => {
     it("claims rewards for the avatar", async () => {
       await expect(
         kit.asMember.merkl.angleDistributor.claim(
-          [avatar.address],
+          [parameters.avatar],
           [USAT],
           [1n],
           [[]]
@@ -62,7 +61,7 @@ describe("usdt-alpha-fund avalanche HARVESTER", () => {
       ).toBeAllowed()
       await expect(
         kit.asMember.merkl.angleDistributor.claim(
-          [avatar.address, avatar.address],
+          [parameters.avatar, parameters.avatar],
           [USAT, USDT],
           [1n, 1n],
           [[], []]
@@ -81,7 +80,7 @@ describe("usdt-alpha-fund avalanche HARVESTER", () => {
       ).toBeForbidden()
       await expect(
         kit.asMember.merkl.angleDistributor.claim(
-          [avatar.address, stranger],
+          [parameters.avatar, stranger],
           [USAT, USAT],
           [1n, 1n],
           [[], []]
