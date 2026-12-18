@@ -442,6 +442,21 @@ export const contracts = {
       routeProcessor4: "0x0389879e0156033202C44BF784ac18fC02edeE4f",
     },
   },
+  avalanche: {
+    aaveV3: {
+      poolV3: "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+    },
+    aaveV4: {
+      mainSpoke: "0x435272CefF93a1E657E8ABfdf0A13e95900A3a56",
+    },
+    cowSwap: {
+      gpv2VaultRelayer: "0xC92E8bdf79f0507f65a392b0ab4667716BFE0110",
+      orderSigner: "0x23dA9AdE38E4477b23770DeD512fD37b12381FAB",
+    },
+    merkl: {
+      angleDistributor: "0x3Ef3D8bA38EBe18DB133cEc108f4D14CE00Dd9Ae",
+    },
+  },
 } as const
 
 export default defineConfig({
@@ -452,6 +467,7 @@ export default defineConfig({
     optimism: "https://optimism-rpc.publicnode.com",
     arbitrumOne: "https://arb1.arbitrum.io/rpc",
     base: "https://base-rpc.publicnode.com",
+    avalanche: "https://api.avax.network/ext/bc/C/rpc",
   },
   contracts,
 })
