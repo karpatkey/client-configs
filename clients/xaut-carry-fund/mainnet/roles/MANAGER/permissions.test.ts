@@ -190,7 +190,7 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
     })
   })
 
-  describe("CowSwap: XAUt <-> USDC, and USDC <-> USDT", () => {
+  describe("CowSwap: XAUt, USDC and USDT, every pair both ways", () => {
     it("swaps XAUt and USDC both ways", async () => {
       await expect(cowOrder(XAUt, USDC)).toBeAllowed()
       await expect(cowOrder(USDC, XAUt)).toBeAllowed()
@@ -201,9 +201,14 @@ describe("xaut-carry-fund mainnet MANAGER", () => {
       await expect(cowOrder(USDT, USDC)).toBeAllowed()
     })
 
-    it("does not swap XAUt against USDT, nor anything involving USDG", async () => {
-      await expect(cowOrder(XAUt, USDT)).toBeForbidden()
-      await expect(cowOrder(USDT, XAUt)).toBeForbidden()
+    it("swaps XAUt and USDT both ways, sell and buy orders", async () => {
+      await expect(cowOrder(XAUt, USDT)).toBeAllowed()
+      await expect(cowOrder(USDT, XAUt)).toBeAllowed()
+      await expect(cowOrder(XAUt, USDT, "buy")).toBeAllowed()
+      await expect(cowOrder(USDT, XAUt, "buy")).toBeAllowed()
+    })
+
+    it("does not swap anything involving USDG", async () => {
       await expect(cowOrder(USDC, USDG)).toBeForbidden()
       await expect(cowOrder(USDG, USDC)).toBeForbidden()
       await expect(cowOrder(USDT, USDG)).toBeForbidden()
