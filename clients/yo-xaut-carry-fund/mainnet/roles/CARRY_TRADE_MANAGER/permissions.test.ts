@@ -1,4 +1,12 @@
-import { MaxUint256, parseUnits } from "ethers"
+import {
+  id,
+  keccak256,
+  MaxUint256,
+  parseUnits,
+  toUtf8Bytes,
+  ZeroAddress,
+  ZeroHash,
+} from "ethers"
 import { Clearance, processPermissions } from "zodiac-roles-sdk"
 import { applyPermissions } from "@/test/helpers"
 import { preprocessPermissions } from "../../../../../helpers/apply"
@@ -17,6 +25,7 @@ import allowedActions from "./permissions/_actions"
 
 // An address that is neither the avatar nor a scoped spender
 const stranger = "0x000000000000000000000000000000000000dEaD"
+const vaultRelayer = "0xC92E8bdf79f0507f65a392b0ab4667716BFE0110" // GPv2VaultRelayer
 
 const poolCoreV3 = contracts.mainnet.aaveV3.poolCoreV3
 const goldSpokeAddress = contracts.mainnet.aaveV4.goldSpoke
@@ -25,6 +34,47 @@ const erc20 = () => kit.asMember.weth
 const pool = () => kit.asMember.aaveV3.poolCoreV3
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const comet = () => kit.asMember.compoundV3.comet.attach(compoundV3.ciUSDCv3)
+
+// The surplus sweep's CoW appData: keccak256 of the exact JSON kpk-agents' CTM surplus sweep
+// builds. Hashed here rather than copied, so a typo in the pinned value in _actions.ts fails
+// the allowed cases.
+const appDataJson = (metadata: object) =>
+  JSON.stringify({
+    version: "1.11.0",
+    appCode: "CarryTradeSurplusSweep",
+    environment: "production",
+    metadata,
+  })
+const sweepAppData = keccak256(
+  toUtf8Bytes(appDataJson({ source: "kpk_agents_ctm_surplus_sweep" }))
+)
+
+const cowOrder = (
+  sellToken: string,
+  buyToken: string,
+  kind = "sell",
+  receiver: string = avatar.address,
+  feeAmountBP = 0,
+  appData: string = sweepAppData
+) =>
+  kit.asMember.cowSwap.orderSigner.signOrder.delegateCall(
+    {
+      sellToken,
+      buyToken,
+      sellAmount: 1000000n,
+      buyAmount: 1n,
+      feeAmount: 0n,
+      receiver,
+      validTo: Math.round(Date.now() / 1000) + 30 * 60,
+      kind: id(kind),
+      partiallyFillable: false,
+      sellTokenBalance: id("erc20"),
+      buyTokenBalance: id("erc20"),
+      appData,
+    },
+    30 * 60,
+    feeAmountBP
+  )
 
 describe("yo-xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
   beforeAll(async () => {
@@ -354,6 +404,84 @@ describe("yo-xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
       await expect(comet().withdraw(USDC, 1n)).toBeForbidden(
         Status.TargetAddressNotAllowed
       )
+    })
+  })
+
+  describe("CowSwap USDC -> XAUt (CTM surplus sweep)", () => {
+    it("signs sell and buy orders with the pinned appData, fee 0 and the avatar as receiver", async () => {
+      await expect(
+        cowOrder(USDC, XAUt, "sell", avatar.address, 0, sweepAppData)
+      ).toBeAllowed()
+      await expect(
+        cowOrder(USDC, XAUt, "buy", avatar.address, 0, sweepAppData)
+      ).toBeAllowed()
+    })
+
+    it("approves USDC to the GPv2 vault relayer", async () => {
+      await expect(
+        erc20().attach(USDC).approve(vaultRelayer, parseUnits("1", 6))
+      ).toBeAllowed()
+      await expect(erc20().attach(USDC).approve(vaultRelayer, 0n)).toBeAllowed()
+    })
+
+    it("forbids any other appData on USDC -> XAUt: a partner fee, ZeroHash, another hash", async () => {
+      // Same document plus a 1% CoW partner fee to a third party
+      const withPartnerFee = keccak256(
+        toUtf8Bytes(
+          appDataJson({
+            partnerFee: { volumeBps: 100, recipient: stranger },
+            source: "kpk_agents_ctm_surplus_sweep",
+          })
+        )
+      )
+      for (const appData of [
+        withPartnerFee,
+        ZeroHash,
+        keccak256(toUtf8Bytes("TEST")),
+      ]) {
+        await expect(
+          cowOrder(USDC, XAUt, "sell", avatar.address, 0, appData)
+        ).toBeForbidden()
+      }
+    })
+
+    it("forbids a fee, a third-party receiver and the zero address as receiver", async () => {
+      await expect(
+        cowOrder(USDC, XAUt, "sell", avatar.address, 1, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, XAUt, "sell", stranger, 0, sweepAppData)
+      ).toBeForbidden()
+      await expect(
+        cowOrder(USDC, XAUt, "sell", ZeroAddress, 0, sweepAppData)
+      ).toBeForbidden()
+    })
+
+    it("forbids XAUt -> USDC (one way), USDT on either side and USDG", async () => {
+      const pairs: [string, string][] = [
+        [XAUt, USDC],
+        [USDC, USDT],
+        [USDT, XAUt],
+        [XAUt, USDT],
+        [USDC, USDG],
+        [USDG, XAUt],
+      ]
+      for (const [sell, buy] of pairs) {
+        await expect(
+          cowOrder(sell, buy, "sell", avatar.address, 0, sweepAppData)
+        ).toBeForbidden()
+      }
+    })
+
+    it("does not approve USDC to a stranger, nor XAUt or USDT to the relayer", async () => {
+      await expect(
+        erc20().attach(USDC).approve(stranger, parseUnits("1", 6))
+      ).toBeForbidden()
+      for (const token of [XAUt, USDT]) {
+        await expect(
+          erc20().attach(token).approve(vaultRelayer, 1n)
+        ).toBeForbidden()
+      }
     })
   })
 
