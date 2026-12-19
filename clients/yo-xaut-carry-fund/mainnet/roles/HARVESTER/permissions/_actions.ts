@@ -1,10 +1,3 @@
-import { allow as allowAction } from "defi-kit/eth"
-import { USDC, XAUt } from "@/addresses/eth"
-
-export default [
-  // CowSwap - sell claimed Merkl rewards for the fund's collateral: [USDC] -> [XAUt]
-  allowAction.cowswap.swap({
-    sell: [USDC],
-    buy: [XAUt],
-  }),
-]
+// The HARVESTER only claims Merkl rewards (see calls.ts). It does not swap: the CARRY_TRADE_MANAGER
+// sweeper sells the claimed USDC for XAUt, so this role carries no CoW permission.
+export default []

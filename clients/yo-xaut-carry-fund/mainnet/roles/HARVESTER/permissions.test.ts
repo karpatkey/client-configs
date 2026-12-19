@@ -8,9 +8,6 @@ import { parameters } from "../../instances/sub_prod"
 import allowedCalls from "./permissions/calls"
 import allowedActions from "./permissions/_actions"
 
-// 3Jane USD3: a Merkl reward token this role deliberately does not sell
-const USD3 = "0x056B269Eb1f75477a8666ae8C7fE01b64dD55eCc"
-
 // An address that is neither the avatar nor a scoped spender
 const stranger = "0x000000000000000000000000000000000000dEaD"
 
@@ -61,45 +58,24 @@ describe("yo-xaut-carry-fund mainnet HARVESTER", () => {
     })
   })
 
-  describe("CowSwap reward tokens -> XAUt", () => {
-    it("approves USDC to the GPv2 vault relayer, not to a stranger", async () => {
+  describe("No swap or token movement", () => {
+    it("rejects CoW orders", async () => {
+      await expect(cowOrder(USDC, XAUt)).toBeForbidden()
+      await expect(cowOrder(USDC, USDT)).toBeForbidden()
+    })
+
+    it("rejects approvals and transfers", async () => {
       await expect(
         erc20()
           .attach(USDC)
           .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
-      ).toBeAllowed()
+      ).toBeForbidden()
       await expect(
         erc20().attach(USDC).approve(stranger, parseUnits("1", 6))
       ).toBeForbidden()
-    })
-
-    it("does not approve a token that is not a reward token", async () => {
       await expect(
-        erc20()
-          .attach(USD3)
-          .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
+        erc20().attach(USDC).transfer(stranger, parseUnits("1", 6))
       ).toBeForbidden()
-      await expect(
-        erc20()
-          .attach(USDT)
-          .approve(cowSwap.gpv2VaultRelayer, parseUnits("1", 6))
-      ).toBeForbidden()
-    })
-
-    it("signs sell USDC -> XAUt with the avatar as receiver", async () => {
-      await expect(cowOrder(USDC, XAUt)).toBeAllowed()
-    })
-
-    it("rejects a receiver other than the avatar", async () => {
-      await expect(cowOrder(USDC, XAUt, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-    })
-
-    it("rejects a buy token other than XAUt, selling XAUt and selling USD3", async () => {
-      await expect(cowOrder(USDC, USDT)).toBeForbidden()
-      await expect(cowOrder(XAUt, USDC)).toBeForbidden()
-      await expect(cowOrder(USD3, XAUt)).toBeForbidden()
     })
   })
 })
