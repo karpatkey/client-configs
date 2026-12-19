@@ -10,7 +10,7 @@ export type PermissionList = (
   | Promise<PermissionSet>
 )[]
 
-export type ChainId = 1 | 10 | 100 | 8453 | 42161
+export type ChainId = 1 | 10 | 100 | 8453 | 42161 | 43114
 
 export interface Instance {
   rolesMod: `0x${string}`

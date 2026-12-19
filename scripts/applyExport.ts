@@ -31,6 +31,7 @@ const CHAIN_PREFIX: Record<number, string> = {
   100: "gno",
   8453: "base",
   42161: "arb1",
+  43114: "avax",
 }
 
 const postPermissions = async ({
