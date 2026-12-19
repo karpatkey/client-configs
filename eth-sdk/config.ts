@@ -443,6 +443,9 @@ export const contracts = {
     },
   },
   avalanche: {
+    across: {
+      spokePool: "0xFE9D541c92E4e90437C7152A00244886dE37a658", // proxy; ABI = Universal_SpokePool implementation 0x7a6122b88da543b5b62ef3453070d1929b035146
+    },
     aaveV3: {
       poolV3: "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
     },
