@@ -29,6 +29,12 @@ export default () =>
       targetAddress: morpho.kpkUsdtPrimeV2,
     },
 
+    // Morpho Vault - KPK USDT Yield - Withdraw to the avatar Safe
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+
     // Morpho Vault - kpk YO Ecosystem - Withdraw to the avatar Safe
     {
       ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
