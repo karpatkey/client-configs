@@ -67,9 +67,9 @@ export default (parameters: Parameters) =>
       targetAddress: morpho.kpkUsdcYieldV2,
     },
 
-    // Morpho Vault - kpk USDC Yield RWA / kpk USDC Yield v2 / kpk YO Ecosystem - Force deallocate
-    // (unlock liquidity across the vault's underlying markets before a withdrawal) - onBehalf
-    // pinned to the avatar Safe
+    // Morpho Vault - kpk USDC Yield RWA / kpk USDC Yield v2 / KPK USDT Yield / kpk YO Ecosystem -
+    // Force deallocate (unlock liquidity across the vault's underlying markets before a
+    // withdrawal) - onBehalf pinned to the avatar Safe
     {
       ...allow.mainnet.morpho.vault.forceDeallocate(
         undefined,
@@ -95,6 +95,15 @@ export default (parameters: Parameters) =>
         undefined,
         c.avatar
       ),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.forceDeallocate(
+        undefined,
+        undefined,
+        undefined,
+        c.avatar
+      ),
       targetAddress: morpho.kpkYoEcosystem,
     },
 
@@ -106,6 +115,16 @@ export default (parameters: Parameters) =>
     {
       ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
       targetAddress: morpho.kpkUsdtPrimeV2,
+    },
+
+    // Morpho Vault - KPK USDT Yield - Withdraw/redeem to the avatar Safe
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
     },
 
     // Morpho Vault - kpk YO Ecosystem - Withdraw/redeem to the avatar Safe
