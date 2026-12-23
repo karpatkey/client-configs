@@ -212,8 +212,12 @@ The `allow.<chain>` namespace tracks the network folder:
 | `mainnet`      | `allow.mainnet`     |
 | `gnosis`       | `allow.gnosis`      |
 | `arbitrum`     | `allow.arbitrumOne` |
+| `avalanche`    | `allow.avalanche`   |
 | `base`         | `allow.base`        |
 | `optimism`     | `allow.optimism`    |
+
+`avalanche` and `hyperevm` have no DeFi-Kit import in this repo: hand-scope in
+`calls.ts`, copying the nearest existing permissions file for that network.
 
 Building blocks:
 
@@ -350,12 +354,8 @@ gh pr create --base main --fill
 convention (e.g. `usd-prime-fund-updates`, `renaissance-fund-instances`).
 
 **Commit / PR message** — describe the change in terms of client, role, network,
-and the actions whitelisted/removed. End the commit message with the required
-trailer:
-
-```
-Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>
-```
+and the actions whitelisted/removed. End the commit message with the
+`Co-Authored-By` trailer your session gives you.
 
 End the PR body with:
 
