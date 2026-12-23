@@ -208,12 +208,10 @@ export default (parameters: Parameters) =>
 
     // Origin ARM - WETH ARM (MultiAssetARM): buys discounted LSTs and redeems them through the
     // Lido / ether.fi queues. deposit(assets) mints the shares to the caller (the avatar). Redeem
-    // goes through the onchain-accounting assistant (delegatecall), which calls the ARM as the
-    // avatar, so the request's `withdrawer` (the only address claimRedeem pays) is the avatar, and
-    // files each request with the adapter this fund's NAV reads. Direct requestRedeem / claimRedeem
-    // on the ARM are not scoped: an unfiled request drops out of NAV until claimed. Also not
-    // scoped: the receiver overload of deposit, swaps, operator/owner functions and the base-asset
-    // redeem paths (operator-only).
+    // goes through the onchain-accounting assistant (delegatecall), which files each request with
+    // the adapter this fund's NAV reads; claims pay the avatar only. Not scoped: direct
+    // requestRedeem (an unfiled request is missing from NAV) and claimRedeem, the receiver overload
+    // of deposit, swaps, operator/owner functions and the base-asset redeem paths (operator-only).
     allowErc20Approve([WETH], [armWeth]),
     allow.mainnet.origin.armWeth["deposit(uint256)"](),
     allow.mainnet.origin.armWethAssistant.requestRedeem(undefined, {
@@ -222,6 +220,8 @@ export default (parameters: Parameters) =>
     allow.mainnet.origin.armWethAssistant.claimRedeem(undefined, {
       delegatecall: true,
     }),
+    // evict is also the way out if an ARM upgrade makes a request unreadable: the assistant's claim
+    // then reverts while the request is filed, and succeeds once it is evicted.
     ...allowOriginArmWethAssistedBalanceRecoveryMainnet(),
 
     // Shares contract - redemptions are paid by the shares contract pulling the asset from the
