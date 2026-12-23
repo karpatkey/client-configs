@@ -301,8 +301,9 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Origin ARM (WETH): deposit, request and claim redeem", () => {
+  describe("Origin ARM (WETH): deposit direct, redeem through the assistant", () => {
     const arm = () => kit.asMember.origin.armWeth
+    const assistant = () => kit.asMember.origin.armWethAssistant
 
     it("approves WETH to the ARM only", async () => {
       await expect(
@@ -313,10 +314,41 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden()
     })
 
-    it("deposits for the caller and redeems", async () => {
+    it("deposits for the caller", async () => {
       await expect(arm()["deposit(uint256)"](1n)).toBeAllowed()
-      await expect(arm().requestRedeem(1n)).toBeAllowed()
-      await expect(arm().claimRedeem(0n)).toBeAllowed()
+    })
+
+    it("requests and claims a redeem through the assistant (delegatecall)", async () => {
+      await expect(assistant().requestRedeem.delegateCall(1n)).toBeAllowed()
+      await expect(assistant().claimRedeem.delegateCall(0n)).toBeAllowed()
+    })
+
+    it("does not request or claim a redeem on the ARM directly", async () => {
+      await expect(arm().requestRedeem(1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(arm().claimRedeem(0n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+
+    it("does not delegatecall into the ARM", async () => {
+      await expect(arm()["deposit(uint256)"].delegateCall(1n)).toBeForbidden(
+        Status.DelegateCallNotAllowed
+      )
+    })
+
+    it("recovers the avatar's own redeem-request adapter entries, nothing broader", async () => {
+      const adapter = () => kit.asMember.origin.armWethAssistedBalanceAdapter
+      await expect(adapter().evict("0x")).toBeAllowed()
+      await expect(adapter().remove(1n)).toBeAllowed()
+      await expect(adapter().submit(1n)).toBeAllowed()
+      await expect(adapter().clearAccount()).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(adapter().submitFor(stranger, "0x")).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
     })
 
     it("does not deposit to a receiver or swap", async () => {

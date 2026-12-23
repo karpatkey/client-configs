@@ -212,8 +212,7 @@ export default (parameters: Parameters) =>
       targetAddress: vault,
     })),
 
-    // Origin ARM: nothing. A direct redeem request must be filed with the NAV in the same batch,
-    // which only the Manager Safe does, so ARM redeem stays with MANAGER.
+    // Origin ARM: nothing. Redeem goes through the onchain-accounting assistant on MANAGER only.
 
     // Sky - LitePSM / UsdsPsmWrapper: sellGem turns USDC into DAI / USDS for a Spark repay;
     // `usr` (the receiver) pinned to the avatar. No buyGem, no *NoFee variants.
