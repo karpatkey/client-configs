@@ -220,8 +220,8 @@ export default (parameters: Parameters) =>
     allow.mainnet.origin.armWethAssistant.claimRedeem(undefined, {
       delegatecall: true,
     }),
-    // evict is also the way out if an ARM upgrade makes a request unreadable: the assistant's claim
-    // then reverts while the request is filed, and succeeds once it is evicted.
+    // evict also unblocks a claim if an ARM upgrade changes the request layout: the assistant's claim
+    // reverts until the entry is evicted.
     ...allowOriginArmWethAssistedBalanceRecoveryMainnet(),
 
     // Shares contract - redemptions are paid by the shares contract pulling the asset from the

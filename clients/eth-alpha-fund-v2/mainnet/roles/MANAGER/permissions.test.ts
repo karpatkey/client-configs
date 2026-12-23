@@ -1,4 +1,5 @@
 import {
+  AbiCoder,
   id,
   keccak256,
   parseEther,
@@ -331,7 +332,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       await expect(assistant().claimRedeem.delegateCall(0n)).toBeAllowed()
     })
 
-    it("files the request with the NAV adapter and pays the avatar on claim", async () => {
+    it("files the request with the NAV adapter, refiles it after evict and pays the avatar on claim", async () => {
       const weth = kit.asMember.weth
       const amount = parseEther("1")
       const snapshotId = await snapshot()
@@ -348,6 +349,14 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
         const { owed } = await adapter().requestValue(avatar.address, filed[0]!)
         expect(owed).toBeGreaterThan((amount * 999n) / 1000n)
 
+        // evict drops the entry, submit files it again
+        await adapter().evict(
+          AbiCoder.defaultAbiCoder().encode(["uint256"], [filed[0]!])
+        )
+        expect((await adapter().requestIdsOf(avatar.address)).length).toBe(0)
+        await adapter().submit(filed[0]!)
+        expect((await adapter().requestIdsOf(avatar.address)).length).toBe(1)
+
         await advanceTime(Number(await arm().claimDelay()))
         await assistant().claimRedeem.delegateCall(filed[0]!)
         expect((await adapter().requestIdsOf(avatar.address)).length).toBe(0)
@@ -356,7 +365,7 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       } finally {
         await revert(snapshotId)
       }
-    })
+    }, 180_000)
 
     it("does not request or claim a redeem on the ARM directly", async () => {
       await expect(arm().requestRedeem(1n)).toBeForbidden(
@@ -367,10 +376,17 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       )
     })
 
-    it("does not delegatecall into the ARM", async () => {
+    it("does not delegatecall into the ARM or its adapter, or send ETH to the assistant", async () => {
       await expect(arm()["deposit(uint256)"].delegateCall(1n)).toBeForbidden(
         Status.DelegateCallNotAllowed
       )
+      await expect(adapter().submit.delegateCall(1n)).toBeForbidden(
+        Status.DelegateCallNotAllowed
+      )
+      await expect(
+        // the typings reject a value here because the function is not payable
+        assistant().requestRedeem.delegateCall(1n, { value: 1n } as {})
+      ).toBeForbidden(Status.SendNotAllowed)
     })
 
     it("recovers the avatar's own redeem-request adapter entries, nothing broader", async () => {
