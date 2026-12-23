@@ -14,7 +14,7 @@ import {
 
 export default [
   // CowSwap - LSTs and claimed YB sell for WETH only (redemptions settle in WETH). EXIT cannot
-  // buy into a position or turn the ETH book into stablecoins.
+  // buy into a position. The only way from the ETH side to stablecoins is WETH -> crvUSD below.
   allowAction.cowswap.swap({
     sell: [stETH, wstETH, weETH, YB],
     buy: [WETH],
@@ -26,5 +26,21 @@ export default [
   allowAction.cowswap.swap({
     sell: [crvUSD, DAI, USDC, USDG, USDS],
     buy: [crvUSD, DAI, USDC, USDG, USDS],
+  }),
+
+  // CowSwap - WETH -> crvUSD, one way: the crvUSD that the YieldBasis emergency_withdraw pulls
+  // from the Portfolio Safe when market 10 is killed after ETH has fallen. Fallback only: in an
+  // emergency the Manager Safe buys the crvUSD and exits first, and no automation may trigger
+  // this (Giel, 23 Dec 2026).
+  // Own entry on purpose: WETH in the stablecoin list, or crvUSD in the LST buy list, would open
+  // more pairs. appData is pinned as in SWEEPER, to the keccak256 of
+  // {"version":"1.11.0","appCode":"YieldBasisExit","environment":"production","metadata":{"source":"kpk_eth_alpha_v2_exit_yieldbasis"}}
+  // so the order can carry no CoW partner fee and no hooks. The role checks no price or amount,
+  // and the crvUSD can go on into the other stablecoins above.
+  allowAction.cowswap.swap({
+    sell: [WETH],
+    buy: [crvUSD],
+    appData:
+      "0x32bfeec503061aac8ddf7a99644a5fc194734d42c9d647ce90d939ca97add180",
   }),
 ]
