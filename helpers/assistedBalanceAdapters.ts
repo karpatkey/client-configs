@@ -30,6 +30,10 @@ export const allowEtherfiAssistedBalanceRecoveryMainnet = () =>
 export const allowNexusAssistedBalanceRecoveryMainnet = () =>
   recovery(allow.mainnet.nexus.assistedBalanceAdapter)
 
+// Origin WETH ARM - Withdrawal queue adapter
+export const allowOriginArmWethAssistedBalanceRecoveryMainnet = () =>
+  recovery(allow.mainnet.origin.armWethAssistedBalanceAdapter)
+
 // StakeWise v3 - Exit queue adapter
 export const allowStakeWiseV3AssistedBalanceRecoveryMainnet = () =>
   recovery(allow.mainnet.stakeWiseV3.assistedBalanceAdapter)
