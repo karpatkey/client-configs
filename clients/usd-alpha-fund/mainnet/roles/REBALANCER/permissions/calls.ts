@@ -1,6 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { GHO, USDC, morpho, symbiotic } from "@/addresses/eth"
+import { GHO, USDC, USDT, morpho, symbiotic } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -59,6 +59,23 @@ export default () =>
     {
       ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
       targetAddress: morpho.kpkUsdcYieldRWA,
+    },
+
+    // Morpho Vault - KPK USDT Yield (VaultV2, not yet in DeFi-Kit): the scope DeFi-Kit's
+    // morphoVaults.deposit gives kpk USDT Prime v2. Approve to the vault, deposit for the avatar,
+    // withdraw / redeem with receiver and owner pinned to the avatar Safe.
+    allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
+    {
+      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
     },
 
     // Morpho Vault - kpk YO Ecosystem
