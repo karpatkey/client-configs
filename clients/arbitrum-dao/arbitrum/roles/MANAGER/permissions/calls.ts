@@ -212,7 +212,13 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
     // Withdraw a specific amount of USDC or USDS
-    allow.arbitrumOne.spark.psm3.swapExactOut(sUSDS, c.or(USDC, USDS)),
+    allow.arbitrumOne.spark.psm3.swapExactOut(
+      sUSDS,
+      c.or(USDC, USDS),
+      undefined,
+      undefined,
+      c.avatar
+    ),
 
     /*********************************************
      * Swaps
