@@ -1,4 +1,2 @@
-// PLACEHOLDER - APPROVER_SIGNER_EOA: the APPROVER signer EOA of the YO XAUt Carry Fund does not exist yet (Portal
-// creates the automation signers, `oiv_prod-<fund>_approver`). It is added here once created; the Manager Safe
-// then assigns it with assignRoles. Until then the role has no member, so nothing can call through it.
-export default []
+// Portal signer oiv_prod-yo_xaut_carry_subscription_redemption_approver, assigned onchain on 1 Dec 2026
+export default ["0xd5E1C1f23B463187C4179f1EfF0Fe5fd4Df44AfE"]
