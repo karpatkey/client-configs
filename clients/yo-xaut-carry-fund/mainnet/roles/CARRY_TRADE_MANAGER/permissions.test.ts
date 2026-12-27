@@ -146,11 +146,15 @@ describe("yo-xaut-carry-fund mainnet CARRY_TRADE_MANAGER", () => {
 
     it("does not touch other reserves (USDG 3, XAUt debt, stablecoin collateral)", async () => {
       const fail = Status.ParameterNotAllowed
-      await expect(spoke().borrow(3, 1n, avatar.address)).toBeForbidden(fail)
+      // borrow and repay accept two reserve ids, so a third fails the OR, not a single pin
+      const failDebt = Status.OrViolation
+      await expect(spoke().borrow(3, 1n, avatar.address)).toBeForbidden(
+        failDebt
+      )
       await expect(
         spoke().borrow(reserve.xautCore, 1n, avatar.address)
-      ).toBeForbidden(fail)
-      await expect(spoke().repay(3, 1n, avatar.address)).toBeForbidden(fail)
+      ).toBeForbidden(failDebt)
+      await expect(spoke().repay(3, 1n, avatar.address)).toBeForbidden(failDebt)
       await expect(
         spoke().supply(reserve.usdcCore, 1n, avatar.address)
       ).toBeForbidden(fail)
