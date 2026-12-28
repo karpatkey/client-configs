@@ -1,4 +1,11 @@
-import { id, keccak256, parseUnits, toUtf8Bytes, ZeroAddress } from "ethers"
+import {
+  id,
+  keccak256,
+  parseUnits,
+  toUtf8Bytes,
+  ZeroAddress,
+  ZeroHash,
+} from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -42,7 +49,7 @@ const comet = () =>
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const bluechipSpokeAddress = contracts.mainnet.aaveV4.bluechipSpoke
 
-// The pinned CoW appData of the WETH -> crvUSD entry. Hashed here rather than copied, so a typo
+// The CoW appData pinned on all three CowSwap entries. Hashed here rather than copied, so a typo
 // in the value in _actions.ts fails the allowed cases.
 const appDataJson = (metadata: object) =>
   JSON.stringify({
@@ -59,7 +66,7 @@ const cowOrder = (
   sellToken: string,
   buyToken: string,
   receiver: string = avatar.address,
-  appData: string = keccak256(toUtf8Bytes("TEST")),
+  appData: string = exitAppData,
   kind = "sell",
   feeAmountBP = 0
 ) =>
@@ -375,20 +382,19 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
       }
     })
 
-    it("WETH to crvUSD: refuses a stranger as receiver, another appData or a fee", async () => {
-      await expect(
-        cowOrder(WETH, crvUSD, stranger, exitAppData)
-      ).toBeForbidden()
-      await expect(
-        cowOrder(WETH, crvUSD, ZeroAddress, exitAppData)
-      ).toBeForbidden()
-      // Unpinned appData, then the same document plus a 1% CoW partner fee to a third party
-      await expect(cowOrder(WETH, crvUSD)).toBeForbidden()
-      await expect(
-        cowOrder(
-          WETH,
-          crvUSD,
-          avatar.address,
+    // One pair of each CowSwap entry
+    for (const [name, sell, buy] of [
+      ["LST to WETH", wstETH, WETH],
+      ["stablecoin to stablecoin", USDC, USDG],
+      ["WETH to crvUSD", WETH, crvUSD],
+    ] as const) {
+      it(`${name}: signs only with the pinned appData, no fee, to the avatar`, async () => {
+        await expect(cowOrder(sell, buy)).toBeAllowed()
+        await expect(cowOrder(sell, buy, stranger)).toBeForbidden()
+        await expect(cowOrder(sell, buy, ZeroAddress)).toBeForbidden()
+        for (const appData of [
+          keccak256(toUtf8Bytes("TEST")),
+          ZeroHash,
           keccak256(
             toUtf8Bytes(
               appDataJson({
@@ -396,36 +402,39 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
                 source: "kpk_eth_alpha_v2_exit_yieldbasis",
               })
             )
-          )
-        )
-      ).toBeForbidden()
-      await expect(
-        cowOrder(WETH, crvUSD, avatar.address, exitAppData, "sell", 1)
-      ).toBeForbidden()
-    })
+          ),
+        ]) {
+          await expect(
+            cowOrder(sell, buy, avatar.address, appData)
+          ).toBeForbidden()
+        }
+        await expect(
+          cowOrder(sell, buy, avatar.address, exitAppData, "sell", 1)
+        ).toBeForbidden()
+      })
+    }
 
-    it("allows no pair beyond the three entries, whatever the appData", async () => {
+    it("allows no pair beyond the three entries, and none with another appData", async () => {
       const lsts: string[] = [stETH, wstETH, weETH, YB]
       const stables: string[] = [crvUSD, DAI, USDC, USDG, USDS]
       const tokens = [WETH, ...lsts, ...stables, USDT, eETH]
       const isListed = (sell: string, buy: string) =>
         (lsts.includes(sell) && buy === WETH) ||
-        (stables.includes(sell) && stables.includes(buy))
+        (stables.includes(sell) && stables.includes(buy)) ||
+        (sell === WETH && buy === crvUSD)
+      const otherAppData = keccak256(toUtf8Bytes("TEST"))
 
       for (const sell of tokens) {
         for (const buy of tokens) {
-          const pinned = cowOrder(sell, buy, avatar.address, exitAppData)
-          if (isListed(sell, buy) || (sell === WETH && buy === crvUSD)) {
+          const pinned = cowOrder(sell, buy)
+          if (isListed(sell, buy)) {
             await expect(pinned).toBeAllowed()
           } else {
             await expect(pinned).toBeForbidden()
           }
-          const unpinned = cowOrder(sell, buy)
-          if (isListed(sell, buy)) {
-            await expect(unpinned).toBeAllowed()
-          } else {
-            await expect(unpinned).toBeForbidden()
-          }
+          await expect(
+            cowOrder(sell, buy, avatar.address, otherAppData)
+          ).toBeForbidden()
         }
       }
     })
@@ -434,9 +443,7 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
       await expect(cowOrder(USDC, wstETH)).toBeForbidden()
       await expect(cowOrder(wstETH, stETH)).toBeForbidden()
       for (const token of [USDC, USDT, USDG, DAI, USDS]) {
-        await expect(
-          cowOrder(WETH, token, avatar.address, exitAppData)
-        ).toBeForbidden()
+        await expect(cowOrder(WETH, token)).toBeForbidden()
       }
       await expect(cowOrder(DAI, WETH)).toBeForbidden()
       await expect(cowOrder(crvUSD, WETH)).toBeForbidden()
