@@ -43,13 +43,13 @@ Every permission change resolves to four coordinates plus a change type. Get the
 up front (from the user, a filled spreadsheet, or the Google Form export). If any
 are missing or ambiguous, ask.
 
-| Field       | Meaning                        | Example                                             |
-| ----------- | ------------------------------ | --------------------------------------------------- |
-| **Client**  | Avatar Safe owner / client dir | `ens-dao`, `aleph`, `eth-alpha-fund`                |
-| **Network** | account folder                 | `mainnet`, `gnosis`, `arbitrum`, `base`, `optimism` |
-| **Role**    | role being changed             | `MANAGER`, `DISASSEMBLER`, `HARVESTER`, …           |
-| **Type**    | `New` / `Modify` / `Remove`    | `New`                                               |
-| **What**    | the protocol action(s)         | "Aave v3 Core: deposit USDC, withdraw USDC"         |
+| Field       | Meaning                        | Example                                                                      |
+| ----------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| **Client**  | Avatar Safe owner / client dir | `ens-dao`, `aleph`, `eth-alpha-fund`                                         |
+| **Network** | account folder                 | `mainnet`, `gnosis`, `arbitrum`, `avalanche`, `base`, `hyperevm`, `optimism` |
+| **Role**    | role being changed             | `MANAGER`, `DISASSEMBLER`, `HARVESTER`, …                                    |
+| **Type**    | `New` / `Modify` / `Remove`    | `New`                                                                        |
+| **What**    | the protocol action(s)         | "Aave v3 Core: deposit USDC, withdraw USDC"                                  |
 
 > 🔎 **Resolve the Avatar Safe first.** Requests identify the target by **Avatar
 > Safe** (a client can have several — different accounts/mandates). Map it to the
@@ -217,7 +217,9 @@ The `allow.<chain>` namespace tracks the network folder:
 | `optimism`     | `allow.optimism`    |
 
 `avalanche` and `hyperevm` have no DeFi-Kit import in this repo: hand-scope in
-`calls.ts`, copying the nearest existing permissions file for that network.
+`calls.ts`, copying the nearest existing permissions file for that network. `hyperevm`
+also has no `allow` namespace: its entries are plain `{ targetAddress, signature }`
+objects.
 
 Building blocks:
 
