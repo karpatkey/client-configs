@@ -1,13 +1,21 @@
 import {
+  AbiCoder,
   id,
   keccak256,
+  parseEther,
   parseUnits,
   toUtf8Bytes,
   ZeroAddress,
   ZeroHash,
 } from "ethers"
 import { ContractFactories, KnownContracts } from "@gnosis-guild/zodiac"
-import { applyPermissions, execThroughRole } from "@/test/helpers"
+import {
+  advanceTime,
+  applyPermissions,
+  execThroughRole,
+  wrapEth,
+} from "@/test/helpers"
+import { revert, snapshot } from "@/test/snapshot"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
 import { Status } from "@/test/types"
@@ -301,8 +309,10 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
     })
   })
 
-  describe("Origin ARM (WETH): deposit, request and claim redeem", () => {
+  describe("Origin ARM (WETH): deposit direct, redeem through the assistant", () => {
     const arm = () => kit.asMember.origin.armWeth
+    const assistant = () => kit.asMember.origin.armWethAssistant
+    const adapter = () => kit.asMember.origin.armWethAssistedBalanceAdapter
 
     it("approves WETH to the ARM only", async () => {
       await expect(
@@ -313,10 +323,82 @@ describe("eth-alpha-fund-v2 mainnet MANAGER", () => {
       ).toBeForbidden()
     })
 
-    it("deposits for the caller and redeems", async () => {
+    it("deposits for the caller", async () => {
       await expect(arm()["deposit(uint256)"](1n)).toBeAllowed()
-      await expect(arm().requestRedeem(1n)).toBeAllowed()
-      await expect(arm().claimRedeem(0n)).toBeAllowed()
+    })
+
+    it("requests and claims a redeem through the assistant (delegatecall)", async () => {
+      await expect(assistant().requestRedeem.delegateCall(1n)).toBeAllowed()
+      await expect(assistant().claimRedeem.delegateCall(0n)).toBeAllowed()
+    })
+
+    it("files the request with the NAV adapter, refiles it after evict and pays the avatar on claim", async () => {
+      const weth = kit.asMember.weth
+      const amount = parseEther("1")
+      const snapshotId = await snapshot()
+      try {
+        await wrapEth(amount)
+        await weth.approve(contracts.mainnet.origin.armWeth, amount)
+        await arm()["deposit(uint256)"](amount)
+        const shares = await arm().balanceOf(avatar.address)
+        const wethBefore = await weth.balanceOf(avatar.address)
+
+        await assistant().requestRedeem.delegateCall(shares)
+        const filed = await adapter().requestIdsOf(avatar.address)
+        expect(filed.length).toBe(1)
+        const { owed } = await adapter().requestValue(avatar.address, filed[0]!)
+        expect(owed).toBeGreaterThan((amount * 999n) / 1000n)
+
+        // evict drops the entry, submit files it again
+        await adapter().evict(
+          AbiCoder.defaultAbiCoder().encode(["uint256"], [filed[0]!])
+        )
+        expect((await adapter().requestIdsOf(avatar.address)).length).toBe(0)
+        await adapter().submit(filed[0]!)
+        expect((await adapter().requestIdsOf(avatar.address)).length).toBe(1)
+
+        await advanceTime(Number(await arm().claimDelay()))
+        await assistant().claimRedeem.delegateCall(filed[0]!)
+        expect((await adapter().requestIdsOf(avatar.address)).length).toBe(0)
+        const wethAfter = await weth.balanceOf(avatar.address)
+        expect(wethAfter - wethBefore).toBe(owed)
+      } finally {
+        await revert(snapshotId)
+      }
+    }, 180_000)
+
+    it("does not request or claim a redeem on the ARM directly", async () => {
+      await expect(arm().requestRedeem(1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(arm().claimRedeem(0n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+    })
+
+    it("does not delegatecall into the ARM or its adapter, or send ETH to the assistant", async () => {
+      await expect(arm()["deposit(uint256)"].delegateCall(1n)).toBeForbidden(
+        Status.DelegateCallNotAllowed
+      )
+      await expect(adapter().submit.delegateCall(1n)).toBeForbidden(
+        Status.DelegateCallNotAllowed
+      )
+      await expect(
+        // the typings reject a value here because the function is not payable
+        assistant().requestRedeem.delegateCall(1n, { value: 1n } as {})
+      ).toBeForbidden(Status.SendNotAllowed)
+    })
+
+    it("recovers the avatar's own redeem-request adapter entries, nothing broader", async () => {
+      await expect(adapter().evict("0x")).toBeAllowed()
+      await expect(adapter().remove(1n)).toBeAllowed()
+      await expect(adapter().submit(1n)).toBeAllowed()
+      await expect(adapter().clearAccount()).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(adapter().submitFor(stranger, "0x")).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
     })
 
     it("does not deposit to a receiver or swap", async () => {

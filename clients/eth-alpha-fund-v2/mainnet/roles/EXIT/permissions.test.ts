@@ -593,6 +593,15 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
         Status.TargetAddressNotAllowed
       )
     })
+    it("does not delegatecall the redeem assistant", async () => {
+      const assistant = () => kit.asMember.origin.armWethAssistant
+      await expect(assistant().requestRedeem.delegateCall(1n)).toBeForbidden(
+        Status.TargetAddressNotAllowed
+      )
+      await expect(assistant().claimRedeem.delegateCall(0n)).toBeForbidden(
+        Status.TargetAddressNotAllowed
+      )
+    })
     it("never deposits", async () => {
       await expect(arm()["deposit(uint256)"](1n)).toBeForbidden()
       await expect(
