@@ -24,6 +24,7 @@ export const USDai = "0x0A1a1A107E45b7Ced86833863f482BC5f4ed82EF"
 export const USDe = "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34"
 export const USDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
 export const USDCe = "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8"
+export const USDG = "0x004B506865409877C9fA29bfb1ebA929984B9bbC"
 export const USDS = "0x6491c05A82219b8D1479057361ff1654749b876b"
 export const USDT = "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9"
 export const weETH = "0x35751007a407ca6FEFfE80b3cB397736D2cf4dbe"
@@ -86,9 +87,11 @@ export const gmx = {
 
 export const morpho = {
   // Vaults
+  gauntletUsdgPremium: "0x390c1bb01F3F627144a40617e287d4cE3D5aBCfa", // Gauntlet USDG Premium (Vault V2)
   kpkEureYieldV2: "0x7bfdE3A7bd346Da92521D384563F89BB45dE1f60", // kpk EURe Yield v2
   kpkUsdcYieldV1: "0x2C609d9CfC9dda2dB5C128B2a665D921ec53579d", // kpk USDC Yield v1
   kpkUsdcYieldV2: "0x5837e4189819637853a357aF36650902347F5e73", // kpk USDC Yield v2
+  steakhouseUsdgPro: "0xbeeFf72B77e7584a450E887125F25E8D8819016a", // Steakhouse USDG Pro (Vault V2)
 
   // Oracles
   oracleSusdsUsdc: "0x52CC7c3b27bb61D0a83785B5344acC919F8f7124",
@@ -111,4 +114,8 @@ export const pendle = {
 
 export const uniswapV2 = {
   wethCow: "0x10Cab08D1490a56bDa21A191C20771fcB5453F54",
+} as const
+
+export const cowSwap = {
+  gpv2VaultRelayer: "0xC92E8bdf79f0507f65a392b0ab4667716BFE0110",
 } as const

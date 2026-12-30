@@ -398,8 +398,13 @@ export const contracts = {
     merkl: {
       angleDistributor: "0x3Ef3D8bA38EBe18DB133cEc108f4D14CE00Dd9Ae",
     },
+    morpho: {
+      ...deFiKitContracts.arbitrumOne.morpho,
+      vault: "0x390c1bb01F3F627144a40617e287d4cE3D5aBCfa", // Vault V2 (Gauntlet USDG Premium), for the ERC-4626 ABI
+    },
     oiv: {
       navCalculator: "0x7C90871c0bd3eb276712f9f783F30Bfaf215Be64", // prod navCalculator implementation
+      shares: "0x729Fb58a61a6f8349657fBc9f17BA4D36C9e72fC", // kpk Shares Implementation
     },
     pendle: {
       routerV4: "0x888888888889758F76e7103c6CbF23ABbF58F946",
