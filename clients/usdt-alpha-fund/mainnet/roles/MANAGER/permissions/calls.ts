@@ -128,12 +128,9 @@ const merkl = (parameters: Parameters) => [
 // depositor the avatar (the Portfolio Safe has the same address on Avalanche). Only the bytes32
 // `deposit` (0xad5425c6) on the Ethereum SpokePool 0x5c7BCd6E7De5423a257D81B442095A1a6ced35C5; no
 // `depositV3`, `depositNow`, `multicall` or speed-up. Pinned: depositor, recipient, inputToken
-// (USDT), outputToken (USDt on Avalanche), destinationChainId 43114, empty message. Free, as in
-// eth-alpha-fund: the amounts (no cap), `exclusiveRelayer`, `quoteTimestamp`, `fillDeadline` and
-// `exclusivityParameter` (set per quote by the Across API; the contract bounds the two times).
-// Residual risk, same as eth-alpha-fund: a MANAGER key can send an absurdly low `outputAmount`;
-// Roles cannot bound it. No claim of any kind is granted: fills are delivered by relayers
-// straight to the recipient, there is no recipient-side claim.
+// (USDT), outputToken (USDt on Avalanche), destinationChainId 43114, empty message. The other
+// arguments are set per quote by the Across API. No claim of any kind is granted: fills are
+// delivered by relayers straight to the recipient, there is no recipient-side claim.
 const bytes32 = (address: `0x${string}`) =>
   `0x${address.slice(2).padStart(64, "0")}` as const
 const across = (parameters: Parameters) => [
