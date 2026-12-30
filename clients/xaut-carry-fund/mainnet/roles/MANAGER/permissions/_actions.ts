@@ -23,17 +23,12 @@ export default [
   // Morpho Vault - YO Ecosystem Vault
   allowAction.morphoVaults.deposit({ targets: [morpho.kpkYoEcosystem] }),
 
-  // CowSwap - XAUt <-> USDC
+  // CowSwap - XAUt, USDC and USDT, every pair both ways (one section, one swap entry). Covers the
+  // stablecoins borrowable on the Aave v3 Core pool and the Aave v4 Gold Spoke: swap a USDT borrow
+  // into USDC for the Morpho vaults and back to repay, or into XAUt. Same set as
+  // CARRY_TRADE_MANAGER, which calls through this role.
   allowAction.cowswap.swap({
-    sell: [XAUt, USDC],
-    buy: [XAUt, USDC],
-  }),
-
-  // CowSwap - USDC <-> USDT, kept apart from the XAUt set so that XAUt stays tradable against
-  // USDC only. Covers the stablecoins borrowable on the Aave v4 Gold Spoke: swap a USDT borrow
-  // into USDC for the Morpho vaults and back to repay.
-  allowAction.cowswap.swap({
-    sell: [USDC, USDT],
-    buy: [USDC, USDT],
+    sell: [XAUt, USDC, USDT],
+    buy: [XAUt, USDC, USDT],
   }),
 ]

@@ -18,18 +18,12 @@ export default [
     ],
   }),
 
-  // CowSwap - XAUt <-> USDC, same set as MANAGER. XAUt is not tradable against any other
-  // stablecoin.
+  // CowSwap - XAUt, USDC and USDT, every pair both ways (one section, one swap entry). Same set as
+  // MANAGER, which has to allow it too: the Sub modifier calls through MANAGER on the Exec
+  // modifier. XAUt <-> USDT and USDC <-> USDT were once kept apart from XAUt <-> USDC; they are
+  // merged now that the carry borrows USDT as well (14 Dec) and the surplus can sit in USDT.
   allowAction.cowswap.swap({
-    sell: [XAUt, USDC],
-    buy: [XAUt, USDC],
-  }),
-
-  // CowSwap - USDC <-> USDT, kept apart from the XAUt set so that XAUt stays tradable against
-  // USDC only. Same set as MANAGER: moves between USDT debt and the USDC vaults during the
-  // switch from USDC to USDT borrowing.
-  allowAction.cowswap.swap({
-    sell: [USDC, USDT],
-    buy: [USDC, USDT],
+    sell: [XAUt, USDC, USDT],
+    buy: [XAUt, USDC, USDT],
   }),
 ]
