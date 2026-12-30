@@ -83,25 +83,25 @@ const sparkSavingsUsdt = () => [
   },
 ]
 
-// Morpho VaultV2 - KPK USDT Prime (0x870F...C8A8) and KPK USDT Yield (0x9812...f00a), asset USDT:
-// deposit for the avatar, withdraw / redeem with receiver and owner pinned to the avatar. Same
-// scope as KPK USDT Yield on usd-alpha-fund, without `forceDeallocate` (and without `mint`).
-const morphoUsdtVaults = () =>
-  [morpho.kpkUsdtPrimeV2, morpho.kpkUsdtYield].flatMap((vault) => [
-    ...allowErc20Approve([USDT], [vault]),
-    {
-      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
-      targetAddress: vault,
-    },
-    {
-      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
-      targetAddress: vault,
-    },
-    {
-      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
-      targetAddress: vault,
-    },
-  ])
+// Morpho VaultV2 - KPK USDT Yield (0x9812...f00a), asset USDT: deposit for the avatar, withdraw /
+// redeem with receiver and owner pinned to the avatar. Same scope as on usd-alpha-fund, without
+// `forceDeallocate` (and without `mint`). Hand-scoped because defi-kit does not list this vault;
+// KPK USDT Prime is in _actions.ts.
+const morphoUsdtYield = () => [
+  ...allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
+  {
+    ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+  {
+    ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+  {
+    ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+]
 
 // Merkl - claim for the avatar only (Aave v4 / Spark USDT campaign rewards). `users` is pinned to
 // the avatar (rewards always land in the Portfolio Safe); `tokens` is left open, as in the
@@ -158,5 +158,5 @@ export default (parameters: Parameters) =>
     ...sparkSavingsUsdt(),
     ...merkl(parameters),
     ...across(parameters),
-    ...morphoUsdtVaults(),
+    ...morphoUsdtYield(),
   ] satisfies PermissionList
