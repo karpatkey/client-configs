@@ -15,8 +15,7 @@ import {
 } from "@/addresses/eth"
 
 export default [
-  // Aave v3 Core - supply WETH and the LSTs (v1's main venue). No WETH borrowing: that is
-  // LST looping, kept out of the core.
+  // Aave v3 Core - supply WETH and the LSTs (v1's main venue)
   allowAction.aave_v3.deposit({ market: "Core", targets: ["WETH"] }),
   allowAction.aave_v3.deposit({ market: "Core", targets: ["wstETH"] }),
   allowAction.aave_v3.deposit({ market: "Core", targets: ["weETH"] }),
@@ -25,19 +24,28 @@ export default [
   // the CARRY_TRADE_MANAGER sub-role's `venue_kind: aave_v3` debt leg)
   allowAction.aave_v3.borrow({ market: "Core", targets: ["USDC"] }),
 
+  // Aave v3 Core - borrow / repay WETH for the avatar against wstETH / weETH (PUR 3: ETH debt,
+  // LST looping). defi-kit pins the asset to WETH and onBehalfOf to the avatar and adds the WETH
+  // approval to the Pool for the repay. The E-mode is set through `setUserEMode` in calls.ts.
+  allowAction.aave_v3.borrow({ market: "Core", targets: ["WETH"] }),
+
   // Aave v3 Prime - supply wstETH and borrow / repay USDC against it (strategy 1 on the Prime
   // market, the CARRY_TRADE_MANAGER sub-role's other `venue_kind: aave_v3` venue). weETH is not
   // listed on Prime.
   allowAction.aave_v3.deposit({ market: "Prime", targets: ["wstETH"] }),
   allowAction.aave_v3.borrow({ market: "Prime", targets: ["USDC"] }),
 
+  // Aave v3 Prime - borrow / repay WETH for the avatar against wstETH (PUR 3, E-mode 1
+  // "wstETH/WETH")
+  allowAction.aave_v3.borrow({ market: "Prime", targets: ["WETH"] }),
+
   // Spark - supply WETH and the LSTs (as in v1); borrow / repay DAI, USDC and USDS against the
   // LSTs (strategy 1 on Spark, the CARRY_TRADE_MANAGER sub-role's `venue_kind: spark` debt leg).
-  // No WETH borrowing.
+  // WETH added in PUR 3 (ETH debt against wstETH / weETH; E-mode 1 "ETH" covers wstETH only).
   allowAction.spark.deposit({ targets: ["WETH"] }),
   allowAction.spark.deposit({ targets: ["wstETH"] }),
   allowAction.spark.deposit({ targets: ["weETH"] }),
-  allowAction.spark.borrow({ targets: ["DAI", "USDC", "USDS"] }),
+  allowAction.spark.borrow({ targets: ["DAI", "USDC", "USDS", "WETH"] }),
 
   // Lido - stake ETH for stETH, wrap/unwrap wstETH, request and claim withdrawals in the
   // Lido queue (strategy 3 exit leg, and the base staking leg of strategy 1)

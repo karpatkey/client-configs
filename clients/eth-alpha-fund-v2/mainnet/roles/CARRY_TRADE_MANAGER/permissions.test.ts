@@ -72,12 +72,13 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     await applyPermissions({ allowedActions, allowedCalls }, parameters)
   })
 
-  describe("A - Aave v3 Core (venue_kind: aave_v3): wstETH / weETH collateral, USDC debt", () => {
-    it("approves wstETH, weETH and USDC to the Pool, and to no one else", async () => {
+  describe("A - Aave v3 Core (venue_kind: aave_v3): wstETH / weETH collateral, USDC / WETH debt", () => {
+    it("approves wstETH, weETH, USDC and WETH to the Pool, and to no one else", async () => {
       for (const [token, decimals] of [
         [wstETH, 18],
         [weETH, 18],
         [USDC, 6],
+        [WETH, 18],
       ] as const) {
         await expect(
           erc20().attach(token).approve(poolCoreV3, parseUnits("1", decimals))
@@ -90,7 +91,7 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
         ).toBeForbidden()
       }
       await expect(
-        erc20().attach(WETH).approve(poolCoreV3, parseUnits("1", 18))
+        erc20().attach(USDT).approve(poolCoreV3, parseUnits("1", 6))
       ).toBeForbidden()
     })
 
@@ -119,13 +120,17 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       await expect(pool().supply(USDC, 1n, avatar.address, 0)).toBeForbidden()
     })
 
-    it("borrows and repays USDC for the avatar", async () => {
-      await expect(pool().borrow(USDC, 1n, 2, 0, avatar.address)).toBeAllowed()
-      await expect(pool().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
+    it("borrows and repays USDC and WETH for the avatar", async () => {
+      for (const asset of [USDC, WETH]) {
+        await expect(
+          pool().borrow(asset, 1n, 2, 0, avatar.address)
+        ).toBeAllowed()
+        await expect(pool().repay(asset, 1n, 2, avatar.address)).toBeAllowed()
+      }
     })
 
-    it("forbids USDT, GHO, USDG and WETH debt, and borrowing or repaying for a third party", async () => {
-      for (const asset of [USDT, GHO, USDG, WETH]) {
+    it("forbids USDT, GHO, USDG and LST debt, and borrowing or repaying for a third party", async () => {
+      for (const asset of [USDT, GHO, USDG, wstETH]) {
         await expect(
           pool().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeForbidden()
@@ -137,21 +142,31 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       await expect(pool().repay(USDC, 1n, 2, stranger)).toBeForbidden(
         Status.ParameterNotAllowed
       )
+      await expect(pool().borrow(WETH, 1n, 2, 0, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
+      await expect(pool().repay(WETH, 1n, 2, stranger)).toBeForbidden(
+        Status.ParameterNotAllowed
+      )
     })
 
-    it("forbids e-mode switching", async () => {
-      await expect(pool().setUserEMode(1)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
+    it("sets E-mode 0 or 1 only", async () => {
+      await expect(pool().setUserEMode(0)).toBeAllowed()
+      await expect(pool().setUserEMode(1)).toBeAllowed()
+      for (const category of [2, 3, 26]) {
+        await expect(pool().setUserEMode(category)).toBeForbidden(
+          Status.OrViolation
+        )
+      }
     })
   })
 
-  describe("A2 - Aave v3 Prime (venue_kind: aave_v3): wstETH collateral, USDC debt", () => {
+  describe("A2 - Aave v3 Prime (venue_kind: aave_v3): wstETH collateral, USDC / WETH debt", () => {
     const prime = () => kit.asMember.aaveV3.poolPrimeV3
     const primePool = contracts.mainnet.aaveV3.poolPrimeV3
 
-    it("approves wstETH and USDC to the Prime Pool, not weETH or a stranger", async () => {
-      for (const token of [wstETH, USDC]) {
+    it("approves wstETH, USDC and WETH to the Prime Pool, not weETH or a stranger", async () => {
+      for (const token of [wstETH, USDC, WETH]) {
         await expect(erc20().attach(token).approve(primePool, 1n)).toBeAllowed()
         await expect(erc20().attach(token).approve(primePool, 0n)).toBeAllowed()
         await expect(
@@ -183,26 +198,33 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       )
     })
 
-    it("borrows and repays USDC for the avatar only", async () => {
-      await expect(prime().borrow(USDC, 1n, 2, 0, avatar.address)).toBeAllowed()
-      await expect(prime().repay(USDC, 1n, 2, avatar.address)).toBeAllowed()
-      await expect(prime().borrow(USDC, 1n, 2, 0, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-      await expect(prime().repay(USDC, 1n, 2, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
+    it("borrows and repays USDC and WETH for the avatar only", async () => {
+      for (const asset of [USDC, WETH]) {
+        await expect(
+          prime().borrow(asset, 1n, 2, 0, avatar.address)
+        ).toBeAllowed()
+        await expect(prime().repay(asset, 1n, 2, avatar.address)).toBeAllowed()
+        await expect(prime().borrow(asset, 1n, 2, 0, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+        await expect(prime().repay(asset, 1n, 2, stranger)).toBeForbidden(
+          Status.ParameterNotAllowed
+        )
+      }
     })
 
-    it("forbids any other debt asset and e-mode", async () => {
-      for (const asset of [USDT, GHO, USDG, WETH, wstETH]) {
+    it("forbids any other debt asset", async () => {
+      for (const asset of [USDT, GHO, USDG, wstETH]) {
         await expect(
           prime().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeForbidden()
       }
-      await expect(prime().setUserEMode(1)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
+    })
+
+    it("sets E-mode 0 or 1 only", async () => {
+      await expect(prime().setUserEMode(0)).toBeAllowed()
+      await expect(prime().setUserEMode(1)).toBeAllowed()
+      await expect(prime().setUserEMode(2)).toBeForbidden(Status.OrViolation)
     })
   })
 
@@ -310,8 +332,8 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
   describe("D - Aave v4 Main Spoke: wstETH (1) / weETH (2) collateral", () => {
     const collateral = [main.wstethCore, main.weethCore]
 
-    it("approves wstETH, weETH, USDC and USDG to the Spoke, not WETH or a stranger", async () => {
-      for (const token of [wstETH, weETH, USDC, USDG]) {
+    it("approves wstETH, weETH, USDC, USDG and WETH to the Spoke, not USDT or a stranger", async () => {
+      for (const token of [wstETH, weETH, USDC, USDG, WETH]) {
         await expect(
           erc20().attach(token).approve(mainSpokeAddress, 1n)
         ).toBeAllowed()
@@ -320,7 +342,7 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
         ).toBeAllowed()
       }
       await expect(
-        erc20().attach(WETH).approve(mainSpokeAddress, 1n)
+        erc20().attach(USDT).approve(mainSpokeAddress, 1n)
       ).toBeForbidden()
       await expect(erc20().attach(weETH).approve(stranger, 1n)).toBeForbidden()
     })
@@ -362,8 +384,8 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("E - Aave v4 Main Spoke: USDC (7) / USDG (11) debt", () => {
-    const debt = [main.usdcCore, main.usdgCore]
+  describe("E - Aave v4 Main Spoke: USDC (7) / USDG (11) / WETH (0) debt", () => {
+    const debt = [main.usdcCore, main.usdgCore, main.wethCore]
 
     it("borrows and repays each line for the avatar", async () => {
       for (const r of debt) {
@@ -383,8 +405,8 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       }
     })
 
-    it("forbids borrowing WETH (0) or an LST", async () => {
-      for (const r of [main.wethCore, main.wstethCore, main.weethCore]) {
+    it("forbids borrowing an LST or an unlisted reserve", async () => {
+      for (const r of [main.wstethCore, main.weethCore, 8]) {
         await expect(mainSpoke().borrow(r, 1n, avatar.address)).toBeForbidden()
       }
     })
@@ -511,21 +533,32 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("I - Morpho vaults: kpk USDC Prime v2, Yield v2 and Yield RWA", () => {
+  describe("I - Morpho vaults: kpk ETH Yield v2, kpk USDC Prime v2, Yield v2 and Yield RWA", () => {
     const vaults = [
+      morpho.kpkEthYieldV2,
       morpho.kpkUsdcPrimeV2,
       morpho.kpkUsdcYieldV2,
       morpho.kpkUsdcYieldRWA,
     ]
 
-    it("approves USDC to each vault, including a reset to 0, and not WETH", async () => {
-      for (const v of vaults) {
+    it("approves USDC to each USDC vault, including a reset to 0, and not WETH", async () => {
+      for (const v of vaults.slice(1)) {
         await expect(
           erc20().attach(USDC).approve(v, parseUnits("1", 6))
         ).toBeAllowed()
         await expect(erc20().attach(USDC).approve(v, 0n)).toBeAllowed()
         await expect(erc20().attach(WETH).approve(v, 1n)).toBeForbidden()
       }
+    })
+
+    it("approves WETH to kpk ETH Yield v2, not USDC", async () => {
+      const v = morpho.kpkEthYieldV2
+      await expect(
+        erc20().attach(WETH).approve(v, parseUnits("1", 18))
+      ).toBeAllowed()
+      await expect(erc20().attach(WETH).approve(v, 0n)).toBeAllowed()
+      await expect(erc20().attach(USDC).approve(v, 1n)).toBeForbidden()
+      await expect(erc20().attach(WETH).approve(stranger, 1n)).toBeForbidden()
     })
 
     it("deposits, withdraws and redeems for the avatar", async () => {
@@ -560,8 +593,12 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       }
     })
 
-    it("force deallocates on Yield v2 and Yield RWA for the avatar only", async () => {
-      for (const v of [morpho.kpkUsdcYieldV2, morpho.kpkUsdcYieldRWA]) {
+    it("force deallocates on ETH Yield v2, USDC Yield v2 and Yield RWA for the avatar only", async () => {
+      for (const v of [
+        morpho.kpkEthYieldV2,
+        morpho.kpkUsdcYieldV2,
+        morpho.kpkUsdcYieldRWA,
+      ]) {
         await expect(
           vault(v).forceDeallocate(stranger, "0x", 1n, avatar.address)
         ).toBeAllowed()
@@ -583,11 +620,7 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     })
 
     it("forbids every other kpk vault", async () => {
-      for (const v of [
-        morpho.kpkEthYieldV2,
-        morpho.kpkUsdcPrimeV1,
-        morpho.kpkYoEcosystem,
-      ]) {
+      for (const v of [morpho.kpkUsdcPrimeV1, morpho.kpkYoEcosystem]) {
         await expect(vault(v).deposit(1n, avatar.address)).toBeForbidden(
           Status.TargetAddressNotAllowed
         )
@@ -791,12 +824,12 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
     })
   })
 
-  describe("M - Spark (venue_kind: spark): wstETH / weETH collateral, DAI / USDC / USDS debt", () => {
+  describe("M - Spark (venue_kind: spark): wstETH / weETH collateral, DAI / USDC / USDS / WETH debt", () => {
     const spark = () => kit.asMember.spark.poolV3
     const sparkPool = contracts.mainnet.spark.poolV3
 
-    it("approves the LSTs and the three stablecoins to the Pool, and to no one else", async () => {
-      for (const token of [wstETH, weETH, DAI, USDC, USDS]) {
+    it("approves the LSTs, the three stablecoins and WETH to the Pool, and to no one else", async () => {
+      for (const token of [wstETH, weETH, DAI, USDC, USDS, WETH]) {
         await expect(erc20().attach(token).approve(sparkPool, 1n)).toBeAllowed()
         await expect(erc20().attach(token).approve(sparkPool, 0n)).toBeAllowed()
         await expect(
@@ -831,8 +864,8 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       await expect(spark().supply(USDC, 1n, avatar.address, 0)).toBeForbidden()
     })
 
-    it("borrows and repays DAI, USDC and USDS for the avatar", async () => {
-      for (const asset of [DAI, USDC, USDS]) {
+    it("borrows and repays DAI, USDC, USDS and WETH for the avatar", async () => {
+      for (const asset of [DAI, USDC, USDS, WETH]) {
         await expect(
           spark().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeAllowed()
@@ -840,13 +873,13 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
       }
     })
 
-    it("forbids USDT and WETH debt, a third party and e-mode", async () => {
-      for (const asset of [USDT, WETH, wstETH]) {
+    it("forbids USDT and LST debt, a third party and E-mode other than 0 / 1", async () => {
+      for (const asset of [USDT, wstETH]) {
         await expect(
           spark().borrow(asset, 1n, 2, 0, avatar.address)
         ).toBeForbidden()
       }
-      for (const asset of [DAI, USDC, USDS]) {
+      for (const asset of [DAI, USDC, USDS, WETH]) {
         await expect(spark().borrow(asset, 1n, 2, 0, stranger)).toBeForbidden(
           Status.ParameterNotAllowed
         )
@@ -854,7 +887,51 @@ describe("eth-alpha-fund-v2 mainnet CARRY_TRADE_MANAGER", () => {
           Status.ParameterNotAllowed
         )
       }
-      await expect(spark().setUserEMode(1)).toBeForbidden(
+      await expect(spark().setUserEMode(0)).toBeAllowed()
+      await expect(spark().setUserEMode(1)).toBeAllowed()
+      await expect(spark().setUserEMode(2)).toBeForbidden(Status.OrViolation)
+    })
+  })
+
+  describe("N - Compound v3 WETH Market (cWETHv3): wstETH / weETH collateral, WETH debt", () => {
+    const cWethV3 = contracts.mainnet.compoundV3.cWethV3
+    const cw = () => comet(cWethV3)
+
+    it("approves wstETH, weETH and WETH to the Comet, not USDC or a stranger", async () => {
+      for (const token of [wstETH, weETH, WETH]) {
+        await expect(erc20().attach(token).approve(cWethV3, 1n)).toBeAllowed()
+        await expect(erc20().attach(token).approve(cWethV3, 0n)).toBeAllowed()
+      }
+      await expect(erc20().attach(USDC).approve(cWethV3, 1n)).toBeForbidden()
+      await expect(erc20().attach(WETH).approve(stranger, 1n)).toBeForbidden()
+    })
+
+    it("supplies and withdraws wstETH / weETH (collateral) and WETH (repay / borrow)", async () => {
+      for (const token of [wstETH, weETH, WETH]) {
+        await expect(cw().supply(token, 1n)).toBeAllowed()
+        await expect(cw().withdraw(token, 1n)).toBeAllowed()
+      }
+    })
+
+    it("forbids other assets, the To / From variants, delegation and transfers", async () => {
+      await expect(cw().supply(USDC, 1n)).toBeForbidden(Status.OrViolation)
+      await expect(cw().withdraw(USDT, 1n)).toBeForbidden(Status.OrViolation)
+      await expect(cw().supplyTo(stranger, wstETH, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        cw().supplyFrom(avatar.address, stranger, wstETH, 1n)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(cw().withdrawTo(stranger, WETH, 1n)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(
+        cw().withdrawFrom(avatar.address, stranger, WETH, 1n)
+      ).toBeForbidden(Status.FunctionNotAllowed)
+      await expect(cw().allow(stranger, true)).toBeForbidden(
+        Status.FunctionNotAllowed
+      )
+      await expect(cw().transferAsset(stranger, weETH, 1n)).toBeForbidden(
         Status.FunctionNotAllowed
       )
     })

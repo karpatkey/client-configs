@@ -4,6 +4,7 @@ import {
   compoundV3,
   crvUSD,
   DAI,
+  kyberswap,
   morpho,
   USDC,
   USDG,
@@ -58,27 +59,69 @@ export default (parameters: Parameters) =>
     // WETH - wrap ETH that comes back from an unwind (redemptions settle in WETH)
     allow.mainnet.weth.deposit({ send: true }),
 
-    // Aave v3 Core - repay the avatar's USDC debt (the Pool pulls USDC). No borrow.
-    allowErc20Approve([USDC], [poolCoreV3]),
-    allow.mainnet.aaveV3.poolCoreV3.repay(USDC, undefined, undefined, c.avatar),
+    // Aave v3 Core - repay the avatar's USDC / WETH debt (the Pool pulls the asset). No borrow.
+    allowErc20Approve([USDC, WETH], [poolCoreV3]),
+    allow.mainnet.aaveV3.poolCoreV3.repay(
+      c.or(USDC, WETH),
+      undefined,
+      undefined,
+      c.avatar
+    ),
 
-    // Aave v3 Prime - repay the avatar's USDC debt, withdraw wstETH collateral to the avatar
-    allowErc20Approve([USDC], [poolPrimeV3]),
+    // Aave v3 Prime - repay the avatar's USDC / WETH debt, withdraw wstETH collateral to the
+    // avatar
+    allowErc20Approve([USDC, WETH], [poolPrimeV3]),
     allow.mainnet.aaveV3.poolPrimeV3.repay(
-      USDC,
+      c.or(USDC, WETH),
       undefined,
       undefined,
       c.avatar
     ),
     allow.mainnet.aaveV3.poolPrimeV3.withdraw(wstETH, undefined, c.avatar),
 
-    // Spark - repay the avatar's DAI / USDC / USDS debt. No borrow.
-    allowErc20Approve([DAI, USDC, USDS], [sparkPool]),
+    // Spark - repay the avatar's DAI / USDC / USDS / WETH debt. No borrow.
+    allowErc20Approve([DAI, USDC, USDS, WETH], [sparkPool]),
     allow.mainnet.spark.poolV3.repay(
-      c.or(DAI, USDC, USDS),
+      c.or(DAI, USDC, USDS, WETH),
       undefined,
       undefined,
       c.avatar
+    ),
+
+    // Aave v3 Core / Prime and Spark - leave E-mode (category 0 only) once the WETH debt is
+    // repaid. Entering a category stays with MANAGER.
+    allow.mainnet.aaveV3.poolCoreV3.setUserEMode(c.eq(0)),
+    allow.mainnet.aaveV3.poolPrimeV3.setUserEMode(c.eq(0)),
+    allow.mainnet.spark.poolV3.setUserEMode(c.eq(0)),
+
+    // AaveV3MorphoFlashLeverage (oiv.leverage) - unwind a WETH-debt Aave v3 Core / Prime
+    // position in one transaction (delegatecall): repay the WETH debt with a Morpho flash loan,
+    // withdraw the LST and sell it for WETH on KyberSwap. maxSwapPriceImpact (WAD) capped at 2%
+    // for the EXIT bot. The call also passes through MANAGER (5% cap); the stricter cap applies.
+    // The Kyber route pins are repeated here so EXIT does not rely on MANAGER alone for them.
+    allow.mainnet.oiv.leverage.deleverageAavePosition(
+      c.or(poolCoreV3, poolPrimeV3),
+      c.or(weETH, wstETH),
+      undefined,
+      c.lte(20000000000000000n),
+      kyberswap.metaAggregationRouterV2,
+      c.calldataMatches(
+        allow.mainnet.kyberswap.metaAggregationRouterV2.swap({
+          callTarget: kyberswap.executor,
+          desc: {
+            srcReceivers: [kyberswap.executor],
+            srcToken: c.or(weETH, wstETH),
+            dstToken: WETH,
+            feeReceivers: [],
+            feeAmounts: [],
+            dstReceiver: contracts.mainnet.oiv.leverage,
+            permit: "0x",
+          },
+        })
+      ),
+      {
+        delegatecall: true,
+      }
     ),
 
     // Aave v3 Core and Spark - withdraw supplied WETH / wstETH / weETH to the avatar
@@ -93,11 +136,12 @@ export default (parameters: Parameters) =>
       c.avatar
     ),
 
-    // Aave v4 - repay USDC / USDG on both Spokes, then withdraw the LST collateral
-    allowErc20Approve([USDC, USDG], [mainSpoke]),
+    // Aave v4 - repay USDC / USDG on both Spokes (and WETH (0) on the Main Spoke, the only
+    // Spoke where it is borrowable), then withdraw the LST collateral
+    allowErc20Approve([USDC, USDG, WETH], [mainSpoke]),
     allowErc20Approve([USDC, USDG], [bluechipSpoke]),
     allow.mainnet.aaveV4.mainSpoke.repay(
-      c.or(main.usdcCore, main.usdgCore),
+      c.or(main.usdcCore, main.usdgCore, main.wethCore),
       undefined,
       c.avatar
     ),
@@ -139,6 +183,18 @@ export default (parameters: Parameters) =>
     {
       ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH)),
       targetAddress: contracts.mainnet.compoundV3.cUsdcV3,
+    },
+
+    // Compound v3 - cWETHv3: repay (supply WETH) and withdraw the LST collateral. withdraw is
+    // not scoped for WETH, so EXIT cannot borrow.
+    allowErc20Approve([WETH], [contracts.mainnet.compoundV3.cWethV3]),
+    {
+      ...allow.mainnet.compoundV3.comet.supply(WETH),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
+    },
+    {
+      ...allow.mainnet.compoundV3.comet.withdraw(c.or(wstETH, weETH)),
+      targetAddress: contracts.mainnet.compoundV3.cWethV3,
     },
 
     // ether.fi - unwrap weETH to eETH, then request the withdrawal and claim the ETH through
