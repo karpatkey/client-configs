@@ -1,14 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import {
-  ankrETH,
-  eETH,
-  ETHx,
-  liquidETH,
-  weETH,
-  WETH,
-  curve,
-} from "@/addresses/eth"
+import { ankrETH, ETHx, WETH, curve } from "@/addresses/eth"
 import { zeroAddress, eAddress } from "@/addresses"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
@@ -78,18 +70,5 @@ export default [
     undefined,
     zeroAddress,
     { send: true }
-  ),
-
-  // ether.fi - Liquid ETH Yield Vault - Deposit
-  allowErc20Approve([eETH, weETH, WETH], [liquidETH]),
-  allow.mainnet.etherfi.liquidEthYieldVaultTeller.deposit(
-    c.or(eETH, weETH, WETH)
-  ),
-  // ether.fi - Liquid ETH Yield Vault - Withdraw
-  // https://help.ether.fi/en/articles/284654-how-to-withdraw-from-liquid-vaults
-  allowErc20Approve([liquidETH], [contracts.mainnet.etherfi.atomicQueue]),
-  allow.mainnet.etherfi.atomicQueue.updateAtomicRequest(
-    liquidETH,
-    c.or(eETH, weETH)
   ),
 ] satisfies PermissionList
