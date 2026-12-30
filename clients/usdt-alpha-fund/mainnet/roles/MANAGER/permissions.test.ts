@@ -29,10 +29,9 @@ const poolV3 = () => kit.asMember.aaveV3.poolCoreV3
 const spoke = () => kit.asMember.aaveV4.mainSpoke
 const bluechip_ = () => kit.asMember.aaveV4.bluechipSpoke
 const distributor = () => kit.asMember.merkl.angleDistributor
-const vault = () => kit.asMember.morpho.vault.attach(morpho.kpkUsdtYield)
 const savings = () => kit.asMember.morpho.vault.attach(spUsdt)
 
-describe("usdt-alpha-fund mainnet MANAGER (Aave v3 + v4 Core/Prime + Spark spUSDT + Merkl)", () => {
+describe("usdt-alpha-fund mainnet MANAGER (Aave v3 + v4 Core/Prime + Spark spUSDT + Morpho USDT vaults + Merkl)", () => {
   beforeAll(async () => {
     // The role pins `users` to the avatar parameter; the test avatar is a local wallet
     await applyPermissions(
@@ -296,17 +295,44 @@ describe("usdt-alpha-fund mainnet MANAGER (Aave v3 + v4 Core/Prime + Spark spUSD
     })
   })
 
-  describe("kpk USDT Yield (Morpho VaultV2) is not granted", () => {
-    it("denies the approval and every vault entry point", async () => {
+  describe.each([
+    ["KPK USDT Prime", morpho.kpkUsdtPrimeV2],
+    ["KPK USDT Yield", morpho.kpkUsdtYield],
+  ])("%s (Morpho VaultV2)", (_, address) => {
+    const v = () => kit.asMember.morpho.vault.attach(address)
+
+    it("approves, deposits, withdraws and redeems for the avatar", async () => {
+      await expect(erc20().attach(USDT).approve(address, 1n)).toBeAllowed()
+      await expect(v().deposit(1n, avatar.address)).toBeAllowed()
       await expect(
-        erc20().attach(USDT).approve(morpho.kpkUsdtYield, 1n)
+        v().withdraw(1n, avatar.address, avatar.address)
+      ).toBeAllowed()
+      await expect(v().redeem(1n, avatar.address, avatar.address)).toBeAllowed()
+    })
+
+    it("does not send shares or assets to / from a stranger", async () => {
+      await expect(v().deposit(1n, stranger)).toBeForbidden()
+      await expect(v().withdraw(1n, stranger, avatar.address)).toBeForbidden()
+      await expect(v().withdraw(1n, avatar.address, stranger)).toBeForbidden()
+      await expect(v().redeem(1n, stranger, avatar.address)).toBeForbidden()
+      await expect(v().redeem(1n, avatar.address, stranger)).toBeForbidden()
+    })
+
+    it("does not mint, transfer shares or approve another asset", async () => {
+      await expect(v().mint(1n, avatar.address)).toBeForbidden()
+      await expect(
+        erc20().attach(address).transfer(stranger, 1n)
       ).toBeForbidden()
-      await expect(vault().deposit(1n, avatar.address)).toBeForbidden()
+      await expect(erc20().attach(USDC).approve(address, 1n)).toBeForbidden()
+    })
+  })
+
+  describe("Another Morpho vault is not granted", () => {
+    it("denies the approval and the deposit", async () => {
+      const other = morpho.kpkUsdtPrimeV1
+      await expect(erc20().attach(USDT).approve(other, 1n)).toBeForbidden()
       await expect(
-        vault().withdraw(1n, avatar.address, avatar.address)
-      ).toBeForbidden()
-      await expect(
-        vault().redeem(1n, avatar.address, avatar.address)
+        kit.asMember.morpho.vault.attach(other).deposit(1n, avatar.address)
       ).toBeForbidden()
     })
   })

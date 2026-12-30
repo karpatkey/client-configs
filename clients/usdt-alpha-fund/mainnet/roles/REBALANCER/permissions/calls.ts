@@ -1,6 +1,6 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
-import { USDT } from "@/addresses/eth"
+import { morpho, USDT } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -12,12 +12,15 @@ const bluechipSpoke = contracts.mainnet.aaveV4.bluechipSpoke
 const mainSpoke = contracts.mainnet.aaveV4.mainSpoke
 
 // USDT Alpha, Ethereum. REBALANCER (oiv_rebalancing, base asset USDT, no swaps): moves USDT between
-// Aave v3 Core and the two Aave v4 USDT reserves the fund holds, for the avatar only. Same calls as
-// the Aave legs of MANAGER on the Exec modifier (every Sub call also has to pass it). The rebalancer
+// Aave v3 Core, the two Aave v4 USDT reserves and the two KPK Morpho USDT vaults, for the avatar
+// only. Same calls as the Aave and Morpho legs of MANAGER on the Exec modifier (every Sub call also has to pass it). The rebalancer
 // never enables collateral (no debt), borrows, repays or claims rewards, so none of that is scoped.
 export default (parameters: Parameters) =>
   [
-    allowErc20Approve([USDT], [poolCoreV3, mainSpoke, bluechipSpoke]),
+    allowErc20Approve(
+      [USDT],
+      [poolCoreV3, mainSpoke, bluechipSpoke, morpho.kpkUsdtYield]
+    ),
 
     // Aave v3 Core - USDT supply / withdraw
     allow.mainnet.aaveV3.poolCoreV3.supply(USDT, undefined, c.avatar),
@@ -46,4 +49,20 @@ export default (parameters: Parameters) =>
       undefined,
       c.avatar
     ),
+
+    // Morpho VaultV2 - KPK USDT Yield: deposit for the avatar, withdraw / redeem with receiver and
+    // owner pinned to the avatar. No mint, no forceDeallocate. Hand-scoped because defi-kit does
+    // not list this vault; KPK USDT Prime is in _actions.ts.
+    {
+      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: morpho.kpkUsdtYield,
+    },
   ] satisfies PermissionList

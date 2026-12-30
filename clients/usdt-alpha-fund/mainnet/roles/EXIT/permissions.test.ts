@@ -73,9 +73,16 @@ describe("usdt-alpha-fund mainnet EXIT", () => {
     )
   })
 
-  it("does not reach kpk USDT Yield", async () => {
-    await expect(
-      kit.asMember.morpho.vault.attach(morpho.kpkUsdtYield).withdraw(1n, me, me)
-    ).toBeForbidden()
+  it.each([
+    ["KPK USDT Prime", morpho.kpkUsdtPrimeV2],
+    ["KPK USDT Yield", morpho.kpkUsdtYield],
+  ])("withdraws and redeems from %s, never deposits", async (_, address) => {
+    const v = () => kit.asMember.morpho.vault.attach(address)
+    await expect(v().withdraw(1n, me, me)).toBeAllowed()
+    await expect(v().redeem(1n, me, me)).toBeAllowed()
+    await expect(v().withdraw(1n, stranger, me)).toBeForbidden()
+    await expect(v().redeem(1n, me, stranger)).toBeForbidden()
+    await expect(v().deposit(1n, me)).toBeForbidden()
+    await expect(erc20().attach(USDT).approve(address, 1n)).toBeForbidden()
   })
 })

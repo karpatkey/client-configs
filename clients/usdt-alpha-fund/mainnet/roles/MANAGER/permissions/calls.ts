@@ -1,7 +1,7 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
 import { USDT as USDT_AVAX } from "@/addresses/avax"
-import { USDT } from "@/addresses/eth"
+import { morpho, USDT } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -17,9 +17,9 @@ import { Parameters } from "../../../parameters"
 //   - Spark Savings USDT (spUSDT)
 //   - Merkl claim
 //   - Across bridge, USDT to Avalanche only
-// Supply / withdraw only: no borrowing, no leverage. kpk USDT Yield (Morpho VaultV2
-// 0x9812763d1a606bb8c1d5AFF439B2Bf2bf6C7f00a) is deliberately NOT included; see the PR description
-// for the one-line addition. Every other Morpho vault or market is also out of scope.
+//   - Morpho vaults KPK USDT Prime and KPK USDT Yield (added 29 Dec 2026)
+// Supply / withdraw only: no borrowing, no leverage. Every other Morpho vault or market is out of
+// scope.
 //
 // One function per venue so a new venue is one added function and one added line in the list at the
 // bottom.
@@ -83,6 +83,26 @@ const sparkSavingsUsdt = () => [
   },
 ]
 
+// Morpho VaultV2 - KPK USDT Yield (0x9812...f00a), asset USDT: deposit for the avatar, withdraw /
+// redeem with receiver and owner pinned to the avatar. Same scope as on usd-alpha-fund, without
+// `forceDeallocate` (and without `mint`). Hand-scoped because defi-kit does not list this vault;
+// KPK USDT Prime is in _actions.ts.
+const morphoUsdtYield = () => [
+  ...allowErc20Approve([USDT], [morpho.kpkUsdtYield]),
+  {
+    ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+  {
+    ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+  {
+    ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+    targetAddress: morpho.kpkUsdtYield,
+  },
+]
+
 // Merkl - claim for the avatar only (Aave v4 / Spark USDT campaign rewards). `users` is pinned to
 // the avatar (rewards always land in the Portfolio Safe); `tokens` is left open, as in the
 // Avalanche role (#316): campaign reward tokens differ (USDT, AAVE, ...) and pinning to USDT would
@@ -108,12 +128,9 @@ const merkl = (parameters: Parameters) => [
 // depositor the avatar (the Portfolio Safe has the same address on Avalanche). Only the bytes32
 // `deposit` (0xad5425c6) on the Ethereum SpokePool 0x5c7BCd6E7De5423a257D81B442095A1a6ced35C5; no
 // `depositV3`, `depositNow`, `multicall` or speed-up. Pinned: depositor, recipient, inputToken
-// (USDT), outputToken (USDt on Avalanche), destinationChainId 43114, empty message. Free, as in
-// eth-alpha-fund: the amounts (no cap), `exclusiveRelayer`, `quoteTimestamp`, `fillDeadline` and
-// `exclusivityParameter` (set per quote by the Across API; the contract bounds the two times).
-// Residual risk, same as eth-alpha-fund: a MANAGER key can send an absurdly low `outputAmount`;
-// Roles cannot bound it. No claim of any kind is granted: fills are delivered by relayers
-// straight to the recipient, there is no recipient-side claim.
+// (USDT), outputToken (USDt on Avalanche), destinationChainId 43114, empty message. The other
+// arguments are set per quote by the Across API. No claim of any kind is granted: fills are
+// delivered by relayers straight to the recipient, there is no recipient-side claim.
 const bytes32 = (address: `0x${string}`) =>
   `0x${address.slice(2).padStart(64, "0")}` as const
 const across = (parameters: Parameters) => [
@@ -141,4 +158,5 @@ export default (parameters: Parameters) =>
     ...sparkSavingsUsdt(),
     ...merkl(parameters),
     ...across(parameters),
+    ...morphoUsdtYield(),
   ] satisfies PermissionList
