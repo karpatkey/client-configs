@@ -1,4 +1,11 @@
-import { id, keccak256, parseUnits, toUtf8Bytes, ZeroAddress } from "ethers"
+import {
+  id,
+  keccak256,
+  parseUnits,
+  toUtf8Bytes,
+  ZeroAddress,
+  ZeroHash,
+} from "ethers"
 import { applyPermissions } from "@/test/helpers"
 import { avatar } from "@/test/wallets"
 import kit from "@/test/kit"
@@ -42,10 +49,26 @@ const comet = () =>
 const vault = (address: string) => kit.asMember.morpho.vault.attach(address)
 const bluechipSpokeAddress = contracts.mainnet.aaveV4.bluechipSpoke
 
+// The CoW appData pinned on all three CowSwap entries. Hashed here rather than copied, so a typo
+// in the value in _actions.ts fails the allowed cases.
+const appDataJson = (metadata: object) =>
+  JSON.stringify({
+    version: "1.11.0",
+    appCode: "YieldBasisExit",
+    environment: "production",
+    metadata,
+  })
+const exitAppData = keccak256(
+  toUtf8Bytes(appDataJson({ source: "kpk_eth_alpha_v2_exit_yieldbasis" }))
+)
+
 const cowOrder = (
   sellToken: string,
   buyToken: string,
-  receiver: string = avatar.address
+  receiver: string = avatar.address,
+  appData: string = exitAppData,
+  kind = "sell",
+  feeAmountBP = 0
 ) =>
   kit.asMember.cowSwap.orderSigner.signOrder.delegateCall(
     {
@@ -56,14 +79,14 @@ const cowOrder = (
       feeAmount: 0n,
       receiver,
       validTo: Math.round(Date.now() / 1000) + 30 * 60,
-      kind: id("sell"),
+      kind: id(kind),
       partiallyFillable: false,
       sellTokenBalance: id("erc20"),
       buyTokenBalance: id("erc20"),
-      appData: keccak256(toUtf8Bytes("TEST")),
+      appData,
     },
     30 * 60,
-    0
+    feeAmountBP
   )
 
 describe("eth-alpha-fund-v2 mainnet EXIT", () => {
@@ -318,16 +341,14 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
     })
   })
 
-  describe("CowSwap (defi-kit): LSTs to WETH, stablecoins among themselves", () => {
-    it("approves the LSTs and stablecoins to the vault relayer, not WETH", async () => {
-      for (const token of [wstETH, DAI, USDS]) {
+  describe("CowSwap (defi-kit): LSTs to WETH, stablecoins among themselves, WETH to crvUSD", () => {
+    it("approves the LSTs, stablecoins and WETH to the vault relayer, not to a stranger", async () => {
+      for (const token of [wstETH, DAI, USDS, WETH]) {
         await expect(
           erc20().attach(token).approve(cowSwap.gpv2VaultRelayer, 1n)
         ).toBeAllowed()
       }
-      await expect(
-        erc20().attach(WETH).approve(cowSwap.gpv2VaultRelayer, 1n)
-      ).toBeForbidden()
+      await expect(erc20().attach(WETH).approve(stranger, 1n)).toBeForbidden()
     })
 
     it("sells LSTs and YB for WETH", async () => {
@@ -353,10 +374,77 @@ describe("eth-alpha-fund-v2 mainnet EXIT", () => {
       await expect(cowOrder(YB, crvUSD)).toBeForbidden()
     })
 
-    it("does not buy LSTs, sell WETH, swap stablecoins for WETH or pay a stranger", async () => {
+    it("sells WETH for crvUSD (YieldBasis kill), sell and buy orders", async () => {
+      for (const kind of ["sell", "buy"]) {
+        await expect(
+          cowOrder(WETH, crvUSD, avatar.address, exitAppData, kind)
+        ).toBeAllowed()
+      }
+    })
+
+    // One pair of each CowSwap entry
+    for (const [name, sell, buy] of [
+      ["LST to WETH", wstETH, WETH],
+      ["stablecoin to stablecoin", USDC, USDG],
+      ["WETH to crvUSD", WETH, crvUSD],
+    ] as const) {
+      it(`${name}: signs only with the pinned appData, no fee, to the avatar`, async () => {
+        await expect(cowOrder(sell, buy)).toBeAllowed()
+        await expect(cowOrder(sell, buy, stranger)).toBeForbidden()
+        await expect(cowOrder(sell, buy, ZeroAddress)).toBeForbidden()
+        for (const appData of [
+          keccak256(toUtf8Bytes("TEST")),
+          ZeroHash,
+          keccak256(
+            toUtf8Bytes(
+              appDataJson({
+                partnerFee: { volumeBps: 100, recipient: stranger },
+                source: "kpk_eth_alpha_v2_exit_yieldbasis",
+              })
+            )
+          ),
+        ]) {
+          await expect(
+            cowOrder(sell, buy, avatar.address, appData)
+          ).toBeForbidden()
+        }
+        await expect(
+          cowOrder(sell, buy, avatar.address, exitAppData, "sell", 1)
+        ).toBeForbidden()
+      })
+    }
+
+    it("allows no pair beyond the three entries, and none with another appData", async () => {
+      const lsts: string[] = [stETH, wstETH, weETH, YB]
+      const stables: string[] = [crvUSD, DAI, USDC, USDG, USDS]
+      const tokens = [WETH, ...lsts, ...stables, USDT, eETH]
+      const isListed = (sell: string, buy: string) =>
+        (lsts.includes(sell) && buy === WETH) ||
+        (stables.includes(sell) && stables.includes(buy)) ||
+        (sell === WETH && buy === crvUSD)
+      const otherAppData = keccak256(toUtf8Bytes("TEST"))
+
+      for (const sell of tokens) {
+        for (const buy of tokens) {
+          const pinned = cowOrder(sell, buy)
+          if (isListed(sell, buy)) {
+            await expect(pinned).toBeAllowed()
+          } else {
+            await expect(pinned).toBeForbidden()
+          }
+          await expect(
+            cowOrder(sell, buy, avatar.address, otherAppData)
+          ).toBeForbidden()
+        }
+      }
+    })
+
+    it("does not buy LSTs, sell WETH for other stablecoins, swap stablecoins for WETH or pay a stranger", async () => {
       await expect(cowOrder(USDC, wstETH)).toBeForbidden()
       await expect(cowOrder(wstETH, stETH)).toBeForbidden()
-      await expect(cowOrder(WETH, USDC)).toBeForbidden()
+      for (const token of [USDC, USDT, USDG, DAI, USDS]) {
+        await expect(cowOrder(WETH, token)).toBeForbidden()
+      }
       await expect(cowOrder(DAI, WETH)).toBeForbidden()
       await expect(cowOrder(crvUSD, WETH)).toBeForbidden()
       await expect(cowOrder(USDC, USDT)).toBeForbidden()
