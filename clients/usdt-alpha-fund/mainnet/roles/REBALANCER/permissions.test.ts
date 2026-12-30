@@ -123,14 +123,23 @@ describe("usdt-alpha-fund mainnet REBALANCER", () => {
     })
   })
 
-  describe("nothing else", () => {
-    it("does not reach kpk USDT Yield", async () => {
-      await expect(
-        kit.asMember.morpho.vault.attach(morpho.kpkUsdtYield).deposit(1n, me)
-      ).toBeForbidden()
-      await expect(
-        erc20().attach(USDT).approve(morpho.kpkUsdtYield, 1n)
-      ).toBeForbidden()
+  describe.each([
+    ["KPK USDT Prime", morpho.kpkUsdtPrimeV2],
+    ["KPK USDT Yield", morpho.kpkUsdtYield],
+  ])("%s (Morpho VaultV2)", (_, address) => {
+    const v = () => kit.asMember.morpho.vault.attach(address)
+
+    it("approves, deposits, withdraws and redeems for the avatar only", async () => {
+      await expect(erc20().attach(USDT).approve(address, 1n)).toBeAllowed()
+      await expect(v().deposit(1n, me)).toBeAllowed()
+      await expect(v().withdraw(1n, me, me)).toBeAllowed()
+      await expect(v().redeem(1n, me, me)).toBeAllowed()
+      await expect(v().deposit(1n, stranger)).toBeForbidden()
+      await expect(v().withdraw(1n, stranger, me)).toBeForbidden()
+      await expect(v().withdraw(1n, me, stranger)).toBeForbidden()
+      await expect(v().redeem(1n, stranger, me)).toBeForbidden()
+      await expect(v().redeem(1n, me, stranger)).toBeForbidden()
+      await expect(v().mint(1n, me)).toBeForbidden()
     })
   })
 })

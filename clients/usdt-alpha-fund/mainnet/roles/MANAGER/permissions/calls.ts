@@ -1,7 +1,7 @@
 import { c } from "zodiac-roles-sdk"
 import { allow } from "zodiac-roles-sdk/kit"
 import { USDT as USDT_AVAX } from "@/addresses/avax"
-import { USDT } from "@/addresses/eth"
+import { morpho, USDT } from "@/addresses/eth"
 import { contracts } from "@/contracts"
 import { allowErc20Approve } from "@/helpers"
 import { PermissionList } from "@/types"
@@ -17,9 +17,9 @@ import { Parameters } from "../../../parameters"
 //   - Spark Savings USDT (spUSDT)
 //   - Merkl claim
 //   - Across bridge, USDT to Avalanche only
-// Supply / withdraw only: no borrowing, no leverage. kpk USDT Yield (Morpho VaultV2
-// 0x9812763d1a606bb8c1d5AFF439B2Bf2bf6C7f00a) is deliberately NOT included; see the PR description
-// for the one-line addition. Every other Morpho vault or market is also out of scope.
+//   - Morpho vaults KPK USDT Prime and KPK USDT Yield (added 29 Dec 2026)
+// Supply / withdraw only: no borrowing, no leverage. Every other Morpho vault or market is out of
+// scope.
 //
 // One function per venue so a new venue is one added function and one added line in the list at the
 // bottom.
@@ -83,6 +83,26 @@ const sparkSavingsUsdt = () => [
   },
 ]
 
+// Morpho VaultV2 - KPK USDT Prime (0x870F...C8A8) and KPK USDT Yield (0x9812...f00a), asset USDT:
+// deposit for the avatar, withdraw / redeem with receiver and owner pinned to the avatar. Same
+// scope as KPK USDT Yield on usd-alpha-fund, without `forceDeallocate` (and without `mint`).
+const morphoUsdtVaults = () =>
+  [morpho.kpkUsdtPrimeV2, morpho.kpkUsdtYield].flatMap((vault) => [
+    ...allowErc20Approve([USDT], [vault]),
+    {
+      ...allow.mainnet.morpho.vault.deposit(undefined, c.avatar),
+      targetAddress: vault,
+    },
+    {
+      ...allow.mainnet.morpho.vault.withdraw(undefined, c.avatar, c.avatar),
+      targetAddress: vault,
+    },
+    {
+      ...allow.mainnet.morpho.vault.redeem(undefined, c.avatar, c.avatar),
+      targetAddress: vault,
+    },
+  ])
+
 // Merkl - claim for the avatar only (Aave v4 / Spark USDT campaign rewards). `users` is pinned to
 // the avatar (rewards always land in the Portfolio Safe); `tokens` is left open, as in the
 // Avalanche role (#316): campaign reward tokens differ (USDT, AAVE, ...) and pinning to USDT would
@@ -141,4 +161,5 @@ export default (parameters: Parameters) =>
     ...sparkSavingsUsdt(),
     ...merkl(parameters),
     ...across(parameters),
+    ...morphoUsdtVaults(),
   ] satisfies PermissionList
