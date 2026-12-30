@@ -23,10 +23,9 @@ export const aaveV4BluechipReserve = {
 } as const
 
 // ether.fi withdrawal-queue assistant (KPK onchain accounting, delegatecall-only, not a proxy).
-// Same verified source as eth-sdk `etherfi.assistant` (0xd45cB5B6791156f657D682b3c70689980f4fe8D5),
-// but its ADAPTER() is the ADR 0030 adapter 0xd074FAf8D8f2909BE3E6D51c219916065c5d870A that this
-// fund's NAV calculator 0x54EaD2A1dB7456cA917675Ea8908ec8A997c6214 reads; the eth-sdk one feeds
-// v1's adapter.
+// Same address as eth-sdk `etherfi.assistant`. Its ADAPTER() is the ADR 0030 adapter
+// 0xd074FAf8D8f2909BE3E6D51c219916065c5d870A that this fund's NAV calculator
+// 0x54EaD2A1dB7456cA917675Ea8908ec8A997c6214 reads.
 export const etherfiWithdrawalAssistant =
   "0xD2EA372e6c1bA08cE3d20F4Ce69d68f13E1F92c4"
 
