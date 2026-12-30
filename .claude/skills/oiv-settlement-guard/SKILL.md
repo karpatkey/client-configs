@@ -119,7 +119,8 @@ Be honest with ops about what this does and doesn't bound:
 | Tests                                | `clients/<fund>/mainnet/roles/<ROLE>/permissions.test.ts`                                       |
 
 Funds and roles: `usd-alpha-fund` → `REQUESTS`; `eth-alpha-fund-v2` /
-`xaut-carry-fund` / `wbtc-carry-fund` / `cbbtc-carry-fund` → `APPROVER`. ETH Alpha v1
+`xaut-carry-fund` / `yo-xaut-carry-fund` / `wbtc-carry-fund` / `cbbtc-carry-fund` →
+`APPROVER`. ETH Alpha v1
 (`eth-alpha-fund`) is winding down and carries no guard.
 
 Multi-asset funds (`usd-alpha-fund`, `eth-alpha-fund-v2`) set `settlementGuards`
