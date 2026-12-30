@@ -198,6 +198,9 @@ export const contracts = {
       oEthZapper: "0x9858e47BCbBe6fBAC040519B02d7cd4B2C470C66",
       armOethWeth: "0x6bac785889A4127dB0e0CeFEE88E0a9F1Aaf3cC7",
       armWeth: "0x68025A4615407993A680102b08a23A61D11C657C", // WETH ARM (MultiAssetARM proxy, impl 0xE0dbA0EF9a1C7DF2A94386a3187E9360e1B2c1fb); ABI is the implementation's
+      armWethAssistant: "0xfb700f422Aeea701B721983d515c4D4B7dE1cD5E", // onchain-accounting WETH ARM redeem assistant (delegatecall)
+      armWethAssistedBalanceAdapter:
+        "0x87fEECcF22B9CE436E71c3921d6124957abc119F", // onchain-accounting WETH ARM redeem-request adapter (ADR 0030)
       oEthVault: "0x39254033945AA2E4809Cc2977E7087BEE48bd7Ab",
       oEth: "0x856c4Efb76C1D1AE02e20CEB03A2A6a08b0b8dC3",
     },
@@ -395,8 +398,13 @@ export const contracts = {
     merkl: {
       angleDistributor: "0x3Ef3D8bA38EBe18DB133cEc108f4D14CE00Dd9Ae",
     },
+    morpho: {
+      ...deFiKitContracts.arbitrumOne.morpho,
+      vault: "0x390c1bb01F3F627144a40617e287d4cE3D5aBCfa", // Vault V2 (Gauntlet USDG Premium), for the ERC-4626 ABI
+    },
     oiv: {
       navCalculator: "0x7C90871c0bd3eb276712f9f783F30Bfaf215Be64", // prod navCalculator implementation
+      shares: "0x729Fb58a61a6f8349657fBc9f17BA4D36C9e72fC", // kpk Shares Implementation
     },
     pendle: {
       routerV4: "0x888888888889758F76e7103c6CbF23ABbF58F946",
