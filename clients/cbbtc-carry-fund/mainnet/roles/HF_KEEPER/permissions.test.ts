@@ -249,56 +249,23 @@ describe("cbbtc-carry-fund mainnet HF_KEEPER", () => {
     })
   })
 
-  describe("yoUSD Edge (YO Protocol, USDC): same scope as MANAGER", () => {
+  describe("yoUSD Edge (YO Protocol, USDC): not granted to HF_KEEPER", () => {
+    // CARRY_TRADE_MANAGER holds the Edge scope (decision 30 Nov 2026)
     const edge = () => kit.asMember.yo.edgeVault.attach(yo.usdEdge)
 
-    it("approves USDC to the Edge vault, not to a stranger, and no other token", async () => {
-      await expect(
-        erc20().attach(USDC).approve(yo.usdEdge, parseUnits("1", 6))
-      ).toBeAllowed()
-      await expect(
-        erc20().attach(USDC).approve(stranger, parseUnits("1", 6))
-      ).toBeForbidden()
-      await expect(
-        erc20().attach(USDT).approve(yo.usdEdge, parseUnits("1", 6))
-      ).toBeForbidden()
-    })
-
-    it("deposits for the avatar only", async () => {
-      await expect(edge().deposit(1n, avatar.address)).toBeAllowed()
-      await expect(edge().deposit(1n, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-    })
-
-    it("requests a redeem and redeems with receiver and owner pinned to the avatar", async () => {
+    it("cannot call the vault at all", async () => {
       await expect(
         edge().requestRedeem(1n, avatar.address, avatar.address)
-      ).toBeAllowed()
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
       await expect(
         edge().redeem(1n, avatar.address, avatar.address)
-      ).toBeAllowed()
-      await expect(
-        edge().requestRedeem(1n, stranger, avatar.address)
-      ).toBeForbidden(Status.ParameterNotAllowed)
-      await expect(
-        edge().requestRedeem(1n, avatar.address, stranger)
-      ).toBeForbidden(Status.ParameterNotAllowed)
-      await expect(edge().redeem(1n, stranger, avatar.address)).toBeForbidden(
-        Status.ParameterNotAllowed
+      ).toBeForbidden(Status.TargetAddressNotAllowed)
+      await expect(edge().deposit(1n, avatar.address)).toBeForbidden(
+        Status.TargetAddressNotAllowed
       )
-      await expect(edge().redeem(1n, avatar.address, stranger)).toBeForbidden(
-        Status.ParameterNotAllowed
-      )
-    })
-
-    it("does not scope withdraw (it always reverts) or mint", async () => {
       await expect(
-        edge().withdraw(1n, avatar.address, avatar.address)
-      ).toBeForbidden(Status.FunctionNotAllowed)
-      await expect(edge().mint(1n, avatar.address)).toBeForbidden(
-        Status.FunctionNotAllowed
-      )
+        erc20().attach(USDC).approve(yo.usdEdge, parseUnits("1", 6))
+      ).toBeForbidden()
     })
   })
 })
