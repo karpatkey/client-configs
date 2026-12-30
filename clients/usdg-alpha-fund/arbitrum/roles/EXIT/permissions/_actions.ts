@@ -1,5 +1,12 @@
-import { Parameters } from "../../../parameters"
+import { allow as allowAction } from "defi-kit/arb1"
+import { syrupUSDG, USDG } from "@/addresses/arb1"
+import { PermissionList } from "@/types"
 
-// Nothing from defi-kit: withdraw and redeem are hand-scoped in calls.ts, so the role gets no
-// approve and no deposit.
-export default (parameters: Parameters) => []
+export default [
+  // CowSwap - sell-only syrupUSDG -> USDG, to repay the loop debt: Arbitrum has no syrupUSDG
+  // redemption. EXIT cannot buy syrupUSDG.
+  allowAction.cowswap.swap({
+    sell: [syrupUSDG],
+    buy: [USDG],
+  }),
+] satisfies PermissionList
